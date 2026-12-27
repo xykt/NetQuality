@@ -91,10 +91,10 @@
   },
   {
     "code": 51,
-    "server": "speedtest.sao1.edgoo.net",
-    "portl": 9205,
-    "portu": 9240,
-    "provider": "Edgoo",
+    "server": "148.230.60.200",
+    "portl": 30001,
+    "portu": 30009,
+    "provider": "FortiSASE",
     "countrycode": "BR",
     "city": "SãoPaulo",
     "cityzh": "圣保罗"
