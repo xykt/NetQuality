@@ -756,7 +756,39 @@ local RESPONSE=$2
 local src_path=$(echo "$RESPONSE"|sed -n 's|.*src="\(/pathimg/[^"]*\)".*|\1|p')
 local uuid=$(generate_uuidv4)
 local extra_string="&loggedin"
-local svg_content=$(curl $CurlARG -$1 --user-agent "$UA_Browser" --max-time 10 -Ls "https://bgp.tools$src_path?$uuid$extra_string")
+local svg_content=""
+if [[ -n $src_path ]];then
+svg_content=$(curl $CurlARG -$1 --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://bgp.tools$src_path?$uuid$extra_string")
+fi
+if [[ -z $src_path || $svg_content != *"<svg"* || $svg_content != *'class="node"'* || $svg_content != *'font-weight="bold"'* ]];then
+svg_content=""
+local -a fallback_prefixes=()
+local raw_prefix=""
+if [[ -n ${bgp[prefix]} ]];then
+raw_prefix="${bgp[prefix]%%,*}"
+raw_prefix="${raw_prefix//[[:space:]]/}"
+[[ $raw_prefix == */* ]]&&fallback_prefixes+=("$raw_prefix")
+elif [[ -n ${bgp[ip0]} && -n ${bgp[prefixnum]} ]];then
+fallback_prefixes+=("${bgp[ip0]}/${bgp[prefixnum]}")
+elif [[ -n $cidr && $cidr == */* ]];then
+fallback_prefixes+=("$cidr")
+fi
+if [[ $1 -eq 4 && -n $IP ]];then
+local v4_24="${IP%.*}.0/24"
+if [[ ${fallback_prefixes[0]} != "$v4_24" ]];then
+fallback_prefixes+=("$v4_24")
+fi
+fi
+local fp rt_prefix try_svg
+for fp in "${fallback_prefixes[@]}";do
+rt_prefix="${fp/\//_}"
+try_svg=$(curl $CurlARG -$1 --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://bgp.tools/pathimg/rt-$rt_prefix?$uuid$extra_string")
+if [[ $try_svg == *"<svg"* && $try_svg == *'class="node"'* && $try_svg == *'font-weight="bold"'* ]];then
+svg_content="$try_svg"
+break
+fi
+done
+fi
 local as_cards=()
 local arrows=()
 local inside_as_card=0
@@ -834,7 +866,7 @@ done
 done
 }
 calc_ix(){
-local RESULT=$(curl $CurlARG -$1 --user-agent "$UA_Browser" --max-time 10 -Ls "https://bgp.tools/ixp-rs-route/${bgp[prefix]}")
+local RESULT=$(curl $CurlARG -$1 --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://bgp.tools/ixp-rs-route/${bgp[prefix]}")
 local ROWS=$(echo "$RESULT"|sed -n '/<table id="upstreamTable"/,/<\/table>/p'|grep "<tr>"|wc -l)
 conn[ix]=$((ROWS-1))
 }
@@ -884,10 +916,10 @@ corg=()
 ctarget=()
 ctier1=()
 cupstream=()
-local RESPONSE=$(curl $CurlARG -$1 --user-agent "$UA_Browser" --max-time 10 -Ls "https://bgp.tools/prefix/$IP")
+local RESPONSE=$(curl $CurlARG -$1 --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://bgp.tools/prefix/$IP")
 if [[ $RESPONSE == *"Overlapping Prefixes Detected"* ]];then
 bgp[prefix]=$(echo "$RESPONSE"|grep -o 'href="/prefix/[^"]*'|head -1|cut -d'/' -f3-)
-RESPONSE=$(curl $CurlARG -$1 --user-agent "$UA_Browser" --max-time 10 -Ls "https://bgp.tools/prefix/${bgp[prefix]}")
+RESPONSE=$(curl $CurlARG -$1 --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://bgp.tools/prefix/${bgp[prefix]}")
 fi
 bgp[prefix]=$(echo "$RESPONSE"|sed -n 's/.*<p id="network-name" class="heading-xlarge">\([^<]*\)<\/p>.*/\1/p')
 if [[ ${bgp[prefix]} == */* ]];then
@@ -983,11 +1015,11 @@ local convert_output
 local cidr="${IP%.*}.0/24"
 if [[ ${bgp[prefixnum]} != "24" ]];then
 bgp[neighbortotal]="256"
-convert_output=$(curl -s -m 10 --user-agent "$UA_Browser" "https://bgp.tools/pfximg/$cidr"|convert png:- txt:- 2>/dev/null)
+convert_output=$(curl -s -m 10 --user-agent "NetQuality Script by xykt@GitHub" "https://bgp.tools/pfximg/$cidr"|convert png:- txt:- 2>/dev/null)
 [[ -n $convert_output ]]&&bgp[neighboractive]=$(grep -E -c "#0003FF|#4041BE" <<<"$convert_output")
 fi
 bgp[iptotal]="$((2**(32-${bgp[prefixnum]})))"
-convert_output=$(curl -s -m 10 --user-agent "$UA_Browser" "https://bgp.tools/pfximg/${bgp[prefix]}"|convert png:- txt:- 2>/dev/null)
+convert_output=$(curl -s -m 10 --user-agent "NetQuality Script by xykt@GitHub" "https://bgp.tools/pfximg/${bgp[prefix]}"|convert png:- txt:- 2>/dev/null)
 [[ -n $convert_output ]]&&bgp[ipactive]=$(grep -E -c "#0003FF|#4041BE" <<<"$convert_output")
 }
 generate_uuidv4(){
