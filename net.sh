@@ -9,11 +9,11 @@
 # strictly preserve all latest sponsor ANSI displays (content, styling, timing,
 # and dimensions) verbatim, and display the Original Project URL in all reports.
 # ==============================================================================
-script_version="v2026-12-12"
+script_version="v2026-12-28"
 check_bash(){
-current_bash_version=$(bash --version|head -n 1|awk '{for(i=1;i<=NF;i++) if ($i ~ /^[0-9]+\.[0-9]+(\.[0-9]+)?/) print $i}')
-major_version=$(echo "$current_bash_version"|cut -d'.' -f1)
-minor_version=$(echo "$current_bash_version"|cut -d'.' -f2)
+local current_bash_version=$(bash --version|head -n 1|awk '{for(i=1;i<=NF;i++) if ($i ~ /^[0-9]+\.[0-9]+(\.[0-9]+)?/) print $i}')
+local major_version=$(echo "$current_bash_version"|cut -d'.' -f1)
+local minor_version=$(echo "$current_bash_version"|cut -d'.' -f2)
 if [ "$major_version" -lt 4 ]||{ [ "$major_version" -eq 4 ]&&[ "$minor_version" -lt 3 ];};then
 echo "ERROR: Bash version is $current_bash_version lower than 4.3!"
 echo "Tips: Run the following script to automatically upgrade Bash."
@@ -53,7 +53,6 @@ declare fullIP=0
 declare YY="cn"
 declare is_dep=1
 declare is_nexttrace=1
-declare is_speedtest=1
 declare -A bgp
 declare -A getbgp
 declare -A getnat
@@ -253,7 +252,7 @@ sconn[upstreams]="Upstreams Counts: "
 sconn[peers]="Peers Counts: "
 sdelay[title]="4. China Mainland TCP Delay (${Font_I}CT|CU|CM Step=80ms$Font_Suffix)      "
 sdelay[pingmode]="$(printf '%8s'|tr ' ' '*')China Telecom$(printf '%13s'|tr ' ' '*')China Unicom$(printf '%14s'|tr ' ' '*')China Mobile$(printf '%8s'|tr ' ' '*')"
-sroute[title]="5. Route to China Mainland (NextTrace API)"
+sroute[title]="5. Route to China Mainland (${Font_I}NextTrace API$Font_Suffix)"
 sroute[ct]="CTel"
 sroute[cu]="CUni"
 sroute[cm]="CMob"
@@ -262,7 +261,7 @@ sroute[sh]="SH "
 sroute[gz]="GZ "
 sroute[tcp]="TCP:  "
 sroute[udp]="UDP:  "
-sspeedtest[title]="6. CN NetSpeed $Font_I${Font_U}Send$Font_Suffix ${Font_I}Delay ${Font_U}Receive$Font_Suffix ${Font_I}Delay$Font_Suffix||Unit: ${Font_U}Mbps$Font_Suffix$Font_I ms  ${Font_U}Send$Font_Suffix ${Font_I}Delay ${Font_U}Receive$Font_Suffix ${Font_I}Delay$Font_Suffix"
+sspeedtest[title]="6. CN Speed   $Font_I${Font_U}Snd$Font_Suffix ${Font_I}Delay ${Font_U}Recv$Font_Suffix ${Font_I}Delay Retr$Font_Suffix||Unit ${Font_U}Mbps$Font_Suffix$Font_I ms  ${Font_U}Snd$Font_Suffix ${Font_I}Delay ${Font_U}Recv$Font_Suffix ${Font_I}Delay Retr$Font_Suffix"
 siperf[title]="7. Global Network   $Font_I${Font_U}Send$Font_Suffix ${Font_I}Retr ${Font_U}Recv$Font_Suffix ${Font_I}Retr$Font_Suffix||Unit: ms ${Font_U}Mbps$Font_Suffix$Font_I Delay ${Font_U}Send$Font_Suffix ${Font_I}Retr ${Font_U}Recv$Font_Suffix ${Font_I}Retr$Font_Suffix"
 siperf[send]=" Send"
 siperf[recv]=" Receive"
@@ -296,8 +295,8 @@ sinfo[route]="正在检测大陆三网回程线路"
 sinfo[lroute]=24
 sinfo[moderoute]="正在检测TCP回程详细路由"
 sinfo[lmoderoute]=23
-sinfo[speedtest]="正在检测三网Speedtest之"
-sinfo[lspeedtest]=23
+sinfo[speedtest]="正在检测大陆三网测速之"
+sinfo[lspeedtest]=22
 sinfo[iperf]="正在检测国际互连："
 sinfo[liperf]=18
 sinfo[delayww]="正在检测国际互连TCP大包延迟"
@@ -360,7 +359,7 @@ sroute[sh]="上海"
 sroute[gz]="广州"
 sroute[tcp]="TCP："
 sroute[udp]="UDP："
-sspeedtest[title]="六、国内测速   $Font_I$Font_U发送$Font_Suffix  $Font_I延迟    $Font_U接收$Font_Suffix  $Font_I延迟$Font_Suffix||单位：${Font_U}Mbps$Font_Suffix$Font_I ms  $Font_U发送$Font_Suffix  $Font_I延迟    $Font_U接收$Font_Suffix  $Font_I延迟$Font_Suffix"
+sspeedtest[title]="六、国内测速  $Font_I$Font_U回程$Font_Suffix $Font_I延迟  $Font_U去程$Font_Suffix $Font_I延迟 重传$Font_Suffix||单位：${Font_U}Mbps$Font_Suffix$Font_I ms $Font_U回程$Font_Suffix $Font_I延迟  $Font_U去程$Font_Suffix $Font_I延迟 重传$Font_Suffix"
 siperf[title]="七、国际互连   $Font_I延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix||单位：ms ${Font_U}Mbps$Font_Suffix$Font_I  延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix"
 siperf[send]="之发送"
 siperf[recv]="之接收"
@@ -397,28 +396,23 @@ kill "$bar_pid" 2>/dev/null&&echo -ne "\r"
 install_dependencies(){
 local is_dep=1
 local is_nexttrace=1
-local is_speedtest=1
 local is_stun=1
 if [ "$(uname)" == "Darwin" ]||[ $(id -u) -eq 0 ];then
 usesudo=""
 fi
-if ! jq --version >/dev/null 2>&1||! curl --version >/dev/null 2>&1||! command -v convert >/dev/null 2>&1||! command -v mtr >/dev/null 2>&1||! command -v iperf3 >/dev/null 2>&1||(! command -v stun >/dev/null 2>&1&&command -v apt >/dev/null 2>&1)||(! command -v free >/dev/null 2>&1&&[[ "$(uname)" != "Darwin" ]]);then
+if ! jq --version >/dev/null 2>&1||! curl --version >/dev/null 2>&1||! command -v convert >/dev/null 2>&1||! command -v mtr >/dev/null 2>&1||! command -v iperf3 >/dev/null 2>&1||(! command -v stun >/dev/null 2>&1&&command -v apt >/dev/null 2>&1)||(! command -v ss >/dev/null 2>&1&&[[ "$(uname)" != "Darwin" ]])||(! command -v free >/dev/null 2>&1&&[[ "$(uname)" != "Darwin" ]]);then
 is_dep=0
 fi
 if ! command -v nexttrace >/dev/null 2>&1;then
 is_nexttrace=0
 fi
-if ! command -v speedtest >/dev/null 2>&1;then
-is_speedtest=0
-fi
 if ! command -v stun >/dev/null 2>&1&&(command -v apk >/dev/null 2>&1||command -v dnf >/dev/null 2>&1||command -v yum >/dev/null 2>&1||command -v zypper >/dev/null 2>&1||command -v xbps-install >/dev/null 2>&1||command -v pacman >/dev/null 2>&1);then
 is_stun=0
 fi
-if [[ $is_dep -eq 0 || $is_nexttrace -eq 0 || $is_speedtest -eq 0 ]];then
+if [[ $is_dep -eq 0 || $is_nexttrace -eq 0 ]];then
 echo -e "Lacking necessary dependencies."
-[[ $is_dep -eq 0 ]]&&echo -e "Packages $Font_I${Font_Cyan}jq curl imagemagick mtr iperf3 stun bc$Font_Suffix will be installed using package manager$Font_Suffix."
+[[ $is_dep -eq 0 ]]&&echo -e "Packages $Font_I${Font_Cyan}jq curl imagemagick mtr iperf3 stun bc iproute2$Font_Suffix will be installed using package manager$Font_Suffix."
 [[ $is_nexttrace -eq 0 ]]&&echo -e "Application $Font_I${Font_Cyan}nexttrace$Font_Suffix will be installed via $Font_Green${Font_I}curl nxtrace.org/nt |bash$Font_Suffix by ${Font_U}https://www.nxtrace.org/$Font_Suffix official."
-[[ $is_speedtest -eq 0 ]]&&echo -e "Application $Font_I${Font_Cyan}speedtest$Font_Suffix will be installed using ${Font_B}Speedtest.net$Font_Suffix official installation method ${Font_U}https://www.speedtest.net/apps/cli$Font_Suffix."
 if [[ $mode_yes -eq 0 ]];then
 prompt=$(printf "Continue? (${Font_Green}y$Font_Suffix/${Font_Red}n$Font_Suffix): ")
 read -p "$prompt" choice
@@ -480,9 +474,6 @@ fi
 if [[ $is_nexttrace -eq 0 ]];then
 curl -s nxtrace.org/nt|bash
 fi
-if [[ $is_speedtest -eq 0 ]];then
-install_speedtest
-fi
 if [[ $is_stun -eq 0 ]];then
 install_stun
 fi
@@ -493,18 +484,18 @@ local package_manager=$1
 local install_command=$2
 case $package_manager in
 apt)$usesudo apt update
-$usesudo $install_command jq curl imagemagick mtr-tiny iperf3 stun bc procps
+$usesudo $install_command jq curl imagemagick mtr-tiny iperf3 stun bc procps iproute2
 ;;
 dnf)$usesudo $install_command epel-release
 $usesudo $package_manager makecache
-$usesudo $install_command jq curl ImageMagick mtr iperf3 bc procps-ng libstdc++
+$usesudo $install_command jq curl ImageMagick mtr iperf3 bc procps-ng libstdc++ iproute
 ;;
 yum)$usesudo $install_command epel-release
 $usesudo $package_manager makecache
-$usesudo $install_command jq curl ImageMagick mtr iperf3 bc procps-ng libstdc++
+$usesudo $install_command jq curl ImageMagick mtr iperf3 bc procps-ng libstdc++ iproute
 ;;
 pacman)$usesudo pacman -Sy
-$usesudo $install_command jq curl imagemagick mtr iperf3 bc procps-ng
+$usesudo $install_command jq curl imagemagick mtr iperf3 bc procps-ng iproute2
 if command -v paru >/dev/null 2>&1;then
 paru -S --noconfirm gcompat
 elif command -v yay >/dev/null 2>&1;then
@@ -512,48 +503,20 @@ yay -S --noconfirm gcompat
 fi
 ;;
 apk)$usesudo apk update
-$usesudo $install_command jq curl imagemagick mtr iperf3 bc procps gcompat libstdc++
+$usesudo $install_command jq curl imagemagick mtr iperf3 bc procps gcompat libstdc++ iproute2
 ;;
 pkg)$usesudo $package_manager update
-$usesudo $package_manager $install_command jq curl imagemagick mtr iperf3 bc procps libstdcxx
+$usesudo $package_manager $install_command jq curl imagemagick mtr iperf3 bc procps libstdcxx iproute2
 ;;
 brew)eval "$(/opt/homebrew/bin/brew shellenv)"
 $install_command jq curl imagemagick mtr iperf3 bc
 ;;
 zypper)$usesudo zypper refresh
-$usesudo $install_command jq curl imagemagick mtr iperf3 bc procps libstdc++6
+$usesudo $install_command jq curl imagemagick mtr iperf3 bc procps libstdc++6 iproute2
 ;;
 xbps)$usesudo xbps-install -Sy
-$usesudo $install_command jq curl imagemagick mtr iperf3 bc procps-ng gcompat libstdc++
+$usesudo $install_command jq curl imagemagick mtr iperf3 bc procps-ng gcompat libstdc++ iproute2
 esac
-}
-install_speedtest(){
-if [ "$(uname)" == "Darwin" ];then
-brew tap teamookla/speedtest
-brew update
-brew install speedtest --force
-elif [ "$(uname)" == "FreeBSD" ];then
-$usesudo pkg update&&sudo pkg install -g libidn2 ca_root_nss
-freebsd_version=$(freebsd-version|cut -d '-' -f 1)
-case $freebsd_version in
-12.*)$usesudo pkg add "https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-freebsd12-x86_64.pkg"
-;;
-13.*)$usesudo pkg add "https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-freebsd13-x86_64.pkg"
-;;
-*)return 1
-esac
-else
-local sys_type=""
-local sysarch="$(uname -m)"
-case "$sysarch" in
-"x86_64"|"x86"|"amd64"|"x64")sys_type="x86_64";;
-"i386"|"i686")sys_type="i386";;
-"aarch64"|"armv7l"|"armv8"|"armv8l")sys_type="aarch64";;
-*)return 1
-esac
-$usesudo curl -sL -o /usr/bin/speedtest "${rawgithub}main/ref/speedtest/speedtest-$sys_type"
-$usesudo chmod +x /usr/bin/speedtest
-fi
 }
 install_stun(){
 local arch
@@ -2087,10 +2050,29 @@ port=$((RANDOM%(portu-portl+1)+portl))
 local response=$(timeout 20 iperf3 $ipv$sendrecv -J -t 6 -c "$server" -p "$port" 2>&1)
 if [[ -n $response && $response != *"iperf3: error"* && $response != *"\"error\":"* ]];then
 local bits_per_second=$(echo "$response"|jq -r '.end.sum_received.bits_per_second')
-local retransmits=$(echo "$response"|jq -r '.end.sum_sent.retransmits')
+local retransmits=$(echo "$response"|jq -r '.end.sum_sent.retransmits // .end.streams[0].sender.retransmits')
+local sent_bytes=$(echo "$response"|jq -r '.end.sum_sent.bytes // .end.sum_received.bytes')
+local tcp_mss=$(echo "$response"|jq -r '.start.tcp_mss_default // 0')
+if [[ ! $tcp_mss =~ ^[0-9]+$ || $tcp_mss -le 0 ]];then
+[[ $4 -eq 6 ]]&&tcp_mss=1428||tcp_mss=1448
+fi
 if [[ -n $bits_per_second && $bits_per_second != "null" && -n $retransmits && $retransmits != "null" ]];then
 iperfresu[s]=$bits_per_second
-iperfresu[r]=$retransmits
+if [[ $retransmits =~ ^[0-9]+$ && $sent_bytes =~ ^[0-9]+$ && $sent_bytes -gt 0 ]];then
+iperfresu[r]=$(LC_ALL=C awk -v r="$retransmits" -v b="$sent_bytes" -v mss="$tcp_mss" 'BEGIN{
+                        denom = (b / mss) + r
+                        if (denom <= 0) {
+                            print -1
+                            exit
+                        }
+                        pct = int(r * 100 / denom + 0.5)
+                        if (pct < 0) pct = 0
+                        if (pct > 100) pct = 100
+                        print pct
+                    }')
+else
+iperfresu[r]=-1
+fi
 return 0
 fi
 fi
@@ -2124,34 +2106,35 @@ local tmp_space=$((6-${#mbps}))
 echo "$color$(printf "%${tmp_space}s\n")$Font_U$mbps$Font_Suffix"
 }
 convert_retr(){
-local num=$1
-local color
-local result
-if [ "$num" -lt 0 ];then
-echo -e "${Font_Red}RROR$Font_Suffix"
+local num="$1"
+local spd_val="${2:--1}"
+local color val
+if [[ ! $num =~ ^-?[0-9]+([.][0-9]+)?$ ]];then
+echo -e "$Font_Red   -$Font_Suffix"
 return
 fi
-if [[ $num -eq 0 ]];then
+if LC_ALL=C awk -v n="$num" 'BEGIN{exit !(n < 0)}';then
+if [[ $spd_val =~ ^-?[0-9]+([.][0-9]+)?$ ]]&&LC_ALL=C awk -v s="$spd_val" 'BEGIN{exit !(s >= 0)}';then
+echo -e "$Font_Red   -$Font_Suffix"
+else
+echo -e "${Font_Red}RROR$Font_Suffix"
+fi
+return
+fi
+val=$(LC_ALL=C awk -v n="$num" 'BEGIN{
+        v = int(n + 0.5)
+        if (v < 0) v = 0
+        if (v > 100) v = 100
+        print v
+    }')
+if [[ $val -le 10 ]];then
 color=$Font_Green
-elif [[ $num -ge 1 && $num -le 99 ]];then
+elif [[ $val -lt 20 ]];then
 color=$Font_Yellow
-elif [[ $num -gt 99 ]];then
-color=$Font_Red
 else
 color=$Font_Red
 fi
-if [[ $num -lt 1000 ]];then
-result=$num
-elif [[ $num -ge 1000 && $num -lt 10000 ]];then
-result="${num:0:1}k"
-elif [[ $num -ge 10000 && $num -lt 100000 ]];then
-result="${num:0:2}k"
-elif [[ $num -ge 100000 && $num -lt 1000000 ]];then
-result=".${num:0:1}m"
-else
-result="1m+"
-fi
-echo "$color$(printf '%4s' "$result")$Font_Suffix"
+echo "$color$(printf '%4s' "$val%")$Font_Suffix"
 }
 process_wwpingtestresult(){
 local testresult=$1
@@ -2219,7 +2202,7 @@ fi
 if [[ $mode_low -eq 1 ]];then
 iresu[$key]="$Font_Cyan${icity[$key]}$(printf "%${tmp_space}s\n")${midresu[$key$ipv]}        ${Font_Green}SKIP$Font_Suffix        "
 else
-iresu[$key]="$Font_Cyan${icity[$key]}$(printf "%${tmp_space}s\n")${midresu[$key$ipv]}$(convert_b2m ${isout[$key${ipv}1]})$(convert_retr ${isout[$key${ipv}2]})$(convert_b2m ${isout[$key${ipv}3]})$(convert_retr ${isout[$key${ipv}4]})"
+iresu[$key]="$Font_Cyan${icity[$key]}$(printf "%${tmp_space}s\n")${midresu[$key$ipv]}$(convert_b2m ${isout[$key${ipv}1]})$(convert_retr ${isout[$key${ipv}2]} ${isout[$key${ipv}1]})$(convert_b2m ${isout[$key${ipv}3]})$(convert_retr ${isout[$key${ipv}4]} ${isout[$key${ipv}3]})"
 fi
 done
 }
@@ -2294,143 +2277,377 @@ fi
 done
 ((count%2!=0))&&echo
 }
+resolve_cn_tos_ips(){
+local fqdn="$1"
+local raw=""
+if command -v getent >/dev/null 2>&1;then
+raw=$(getent ahostsv4 "$fqdn" 2>/dev/null|awk '{print $1}')
+fi
+if [[ -z $raw ]]&&command -v dig >/dev/null 2>&1;then
+raw=$(dig +short A "$fqdn" 2>/dev/null)
+fi
+if [[ -z $raw ]]&&command -v host >/dev/null 2>&1;then
+raw=$(host -t A "$fqdn" 2>/dev/null|awk '/has address/ {print $NF}')
+fi
+if [[ -z $raw ]]&&command -v nslookup >/dev/null 2>&1;then
+raw=$(nslookup -type=A "$fqdn" 2>/dev/null|awk '/^Name:/{ok=1;next} ok && /^Address:/{print $2}')
+fi
+if [[ -z $raw ]]&&command -v dscacheutil >/dev/null 2>&1;then
+raw=$(dscacheutil -q host -a name "$fqdn" 2>/dev/null|awk '/^ip_address:/ {print $2}')
+fi
+if [[ -z $raw ]];then
+raw=$(curl $CurlARG -4 -s --connect-timeout 3 --max-time 5 \
+-H "accept: application/dns-json" \
+"https://cloudflare-dns.com/dns-query?name=$fqdn&type=A" 2>/dev/null|jq -r '.Answer[]? | select(.type==1) | .data' 2>/dev/null)
+fi
+printf '%s\n' "$raw"|awk '/^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ && !seen[$0]++'
+}
+sample_cn_tcp_retrans(){
+local dst_ip="$1"
+ss -tin -4 state established 2>/dev/null|awk -v ep="$dst_ip:443" '
+        index($0, ep) > 0 { hit=1; next }
+        hit {
+            hit=0
+            retr=0; segs=0; dsegs=0
+            for (i=1; i<=NF; i++) {
+                if ($i ~ /^retrans:[0-9]+\/[0-9]+$/) {
+                    split($i, a, "/")
+                    retr = a[2] + 0
+                } else if ($i ~ /^data_segs_out:[0-9]+$/) {
+                    split($i, a, ":")
+                    dsegs = a[2] + 0
+                } else if ($i ~ /^segs_out:[0-9]+$/) {
+                    split($i, a, ":")
+                    segs = a[2] + 0
+                }
+            }
+            denom = (dsegs > 0 ? dsegs : segs)
+            if (denom > best_d) {
+                best_d = denom
+                best_r = retr
+            }
+        }
+        END {
+            if (best_d > 0) printf "%d %d\n", best_r, best_d
+        }
+    '
+}
+probe_cn_tos_ip(){
+local bucket_host="$1"
+local dst_ip="$2"
+local max_sec=8
+local chunk_bytes=524288000
+local -a common_opts=(-4 --http1.1 -sS --fail --connect-timeout 4 --max-time "$max_sec" --resolve "$bucket_host:443:$dst_ip" -A "$UA_Browser")
+[[ -z $usePROXY ]]&&common_opts+=(--noproxy '*')
+local recv_bps=-1 recv_ms=-1 send_bps=-1 send_ms=-1 retr_pct=-1
+local meta rc code sz spd t_conn t_tls t_pre t_ttfb t_tot
+meta=$(curl $CurlARG "${common_opts[@]}" \
+--range "0-$((chunk_bytes-1))" -o /dev/null \
+-w '%{http_code}|%{size_download}|%{speed_download}|%{time_connect}|%{time_appconnect}|%{time_starttransfer}|%{time_total}' \
+"https://$bucket_host/download/test" 2>/dev/null)
+rc=$?
+IFS='|' read -r code sz spd t_conn t_tls t_pre_unused t_tot <<<"$meta"
+t_ttfb="$t_pre_unused"
+local dl_ok=0
+if [[ $rc -eq 0 && $code =~ ^2[0-9][0-9]$ && ${sz:-0} -gt 0 ]];then
+dl_ok=1
+elif [[ $rc -eq 28 && ${sz:-0} -gt 0 ]]&&LC_ALL=C awk -v t="${t_tot:-0}" -v m="$max_sec" 'BEGIN{exit !(t >= m - 0.2)}';then
+dl_ok=1
+fi
+if [[ $dl_ok -eq 1 ]];then
+recv_bps=$(LC_ALL=C awk -v bytes="$sz" -v spd="$spd" -v st="${t_ttfb:-0}" -v tot="${t_tot:-0}" 'BEGIN{
+            dur = tot - st
+            if (dur >= 0.2) bps = (bytes / dur) * 8
+            else if (tot > 0) bps = (bytes / tot) * 8
+            else bps = spd * 8
+            if (bps >= 50000) printf "%.0f", bps
+            else print -1
+        }')
+if [[ $recv_bps -gt 0 ]];then
+recv_ms=$(LC_ALL=C awk -v c="${t_conn:-0}" -v a="${t_tls:-0}" -v s="${t_ttfb:-0}" 'BEGIN{
+                ms = -1
+                if (a > c && a > 0) ms = (a - c) * 500
+                else if (s > c && s > 0) ms = (s - c) * 1000
+                else if (c > 0) ms = c * 1000
+                if (ms >= 0) {
+                    v = int(ms + 0.5)
+                    if (v < 1) v = 1
+                    print v
+                } else print -1
+            }')
+fi
+fi
+if [[ $dl_ok -eq 0 && (-z $code || $code == "000") && ${sz:-0} -eq 0 ]];then
+printf '%s %s %s %s %s\n' "$send_bps" "$send_ms" "$recv_bps" "$recv_ms" "$retr_pct"
+return 1
+fi
+local obj_id
+obj_id=$(cat /proc/sys/kernel/random/uuid 2>/dev/null||true)
+[[ $obj_id =~ ^[0-9a-fA-F-]{16,}$ ]]||obj_id="$(date +%s)-$RANDOM-$RANDOM"
+local obj_path="upload/$obj_id"
+local ss_tmp="" ss_pid=""
+if command -v ss >/dev/null 2>&1;then
+ss_tmp=$(mktemp "${TMPDIR:-/tmp}/nq_ss.XXXXXX" 2>/dev/null||echo "/tmp/nq_ss_$$_$RANDOM")
+: >"$ss_tmp"
+(trap 'exit 0' TERM INT
+local snap
+while :;do
+snap=$(sample_cn_tcp_retrans "$dst_ip")
+[[ -n $snap ]]&&printf '%s\n' "$snap" >"$ss_tmp.cur"&&mv -f "$ss_tmp.cur" "$ss_tmp"
+sleep 0.08 2>/dev/null||sleep 1
+done) > \
+/dev/null 2>&1&
+ss_pid=$!
+fi
+meta=$(dd if=/dev/zero bs=1048576 count=500 2>/dev/null|curl $CurlARG "${common_opts[@]}" \
+-X PUT -H "Content-Length: $chunk_bytes" --upload-file - \
+-o /dev/null \
+-w '%{http_code}|%{size_upload}|%{speed_upload}|%{time_connect}|%{time_appconnect}|%{time_pretransfer}|%{time_total}' \
+"https://$bucket_host/$obj_path" 2>/dev/null)
+rc=$?
+if [[ -n $ss_pid ]];then
+kill "$ss_pid" 2>/dev/null
+wait "$ss_pid" 2>/dev/null
+fi
+curl $CurlARG "${common_opts[@]}" --max-time 5 -X DELETE -o /dev/null \
+"https://$bucket_host/$obj_path" >/dev/null 2>&1||true
+IFS='|' read -r code sz spd t_conn t_tls t_pre t_tot <<<"$meta"
+local ul_ok=0
+if [[ $rc -eq 0 && $code =~ ^2[0-9][0-9]$ && ${sz:-0} -gt 0 ]];then
+ul_ok=1
+elif [[ $rc -eq 28 && ${sz:-0} -gt 0 ]]&&LC_ALL=C awk -v t="${t_tot:-0}" -v m="$max_sec" 'BEGIN{exit !(t >= m - 0.2)}';then
+ul_ok=1
+fi
+if [[ $ul_ok -eq 1 ]];then
+send_bps=$(LC_ALL=C awk -v bytes="$sz" -v spd="$spd" -v pre="${t_pre:-0}" -v tot="${t_tot:-0}" 'BEGIN{
+            dur = tot - pre
+            if (dur >= 0.2) bps = (bytes / dur) * 8
+            else if (tot > 0) bps = (bytes / tot) * 8
+            else bps = spd * 8
+            if (bps >= 50000) printf "%.0f", bps
+            else print -1
+        }')
+if [[ $send_bps -gt 0 ]];then
+send_ms=$(LC_ALL=C awk -v c="${t_conn:-0}" -v a="${t_tls:-0}" 'BEGIN{
+                ms = -1
+                if (a > c && a > 0) ms = (a - c) * 500
+                else if (c > 0) ms = c * 1000
+                if (ms >= 0) {
+                    v = int(ms + 0.5)
+                    if (v < 1) v = 1
+                    print v
+                } else print -1
+            }')
+if [[ -n $ss_tmp && -s $ss_tmp ]];then
+local r_cnt d_cnt
+read -r r_cnt d_cnt <"$ss_tmp"
+if [[ $r_cnt =~ ^[0-9]+$ && $d_cnt =~ ^[0-9]+$ && $d_cnt -gt 0 ]];then
+retr_pct=$(LC_ALL=C awk -v r="$r_cnt" -v d="$d_cnt" 'BEGIN{
+                        p = int(r * 100 / d + 0.5)
+                        if (p < 0) p = 0
+                        if (p > 100) p = 100
+                        print p
+                    }')
+fi
+fi
+fi
+fi
+[[ -n $ss_tmp ]]&&rm -f "$ss_tmp" "$ss_tmp.cur"
+printf '%s %s %s %s %s\n' "$send_bps" "$send_ms" "$recv_bps" "$recv_ms" "$retr_pct"
+[[ $send_bps -gt 0 && $recv_bps -gt 0 ]]
+}
 parse_speedtest_result(){
-local tid="$1"
-local tcode="$2"
-local infolen
+local fqdn="$1"
+local bucket_host="$2"
+local tcode="$3"
+local step_val="$4"
+local infolen infotxt
 if [[ $YY == "cn" ]];then
 infolen=$((${#scity[$tcode]}*2+${#spv[$tcode]}*2))
 infotxt="${scity[$tcode]}${spv[$tcode]}"
 else
-infolen=$((${#scity[$tcode]}+${#spv[$tcode]}+1))
-infotxt="${scity[$tcode]} ${spv[$tcode]}"
+infolen=$((${#spv[$tcode]}+${#scity[$tcode]}+1))
+infotxt="${spv[$tcode]} ${scity[$tcode]}"
 fi
 local temp_info="$Font_Cyan$Font_B${sinfo[speedtest]}$infotxt$Font_Suffix"
-((ibar_step+=2))
+ibar_step="$step_val"
 show_progress_bar "$temp_info" $((50-${sinfo[lspeedtest]}-infolen))&
 bar_pid="$!"&&disown "$bar_pid"
 trap "kill_progress_bar" RETURN
-local maxtry=1
+sid["$tcode"]=""
 sout["${tcode}1"]=-1
 sout["${tcode}2"]=-1
 sout["${tcode}3"]=-1
 sout["${tcode}4"]=-1
-local i
-for ((i=1; i<=maxtry; i++));do
-local response=$(speedtest --accept-gdpr --accept-license -f json -s "$tid" 2>&1)
-response=$(echo "$response"|sed -n '/^{/,/^}/p')
-if [[ -n $response && $response != *"[error]"* && $response != *"\"error\""* ]];then
-local download_bandwidth=$(echo "$response"|jq '.download.bandwidth')
-sout["${tcode}3"]=$((download_bandwidth*8))
-local upload_bandwidth=$(echo "$response"|jq '.upload.bandwidth')
-sout["${tcode}1"]=$((upload_bandwidth*8))
-local download_latency_iqm=$(echo "$response"|jq '.download.latency.iqm')
-sout["${tcode}4"]=${download_latency_iqm%.*}
-local upload_latency_iqm=$(echo "$response"|jq '.upload.latency.iqm')
-sout["${tcode}2"]=${upload_latency_iqm%.*}
-return 0
+sout["${tcode}5"]=-1
+local -a ip_list=()
+local ip
+while IFS= read -r ip;do
+[[ -n $ip ]]&&ip_list+=("$ip")
+done < <(resolve_cn_tos_ips "$fqdn")
+[[ ${#ip_list[@]} -eq 0 ]]&&return 1
+local best_score=0
+local best_ip="${ip_list[0]}"
+local best_s1=-1 best_s2=-1 best_s3=-1 best_s4=-1 best_s5=-1
+local cur_s1 cur_s2 cur_s3 cur_s4 cur_s5 cur_score
+for ip in "${ip_list[@]}";do
+read -r cur_s1 cur_s2 cur_s3 cur_s4 cur_s5 < <(probe_cn_tos_ip "$bucket_host" "$ip")
+cur_score=0
+[[ ${cur_s1:--1} -gt 0 ]]&&((cur_score++))
+[[ ${cur_s3:--1} -gt 0 ]]&&((cur_score++))
+if ((cur_score>best_score));then
+best_score=$cur_score
+best_ip="$ip"
+best_s1="$cur_s1"
+best_s2="$cur_s2"
+best_s3="$cur_s3"
+best_s4="$cur_s4"
+best_s5="$cur_s5"
 fi
+((best_score==2))&&break
 done
-return 1
+sid["$tcode"]="$best_ip"
+sout["${tcode}1"]="$best_s1"
+sout["${tcode}2"]="$best_s2"
+sout["${tcode}3"]="$best_s3"
+sout["${tcode}4"]="$best_s4"
+sout["${tcode}5"]="$best_s5"
+((best_score>0))
+}
+format_cn_speed(){
+local bps="$1"
+local mbps color pad
+if [[ ! $bps =~ ^-?[0-9]+([.][0-9]+)?$ ]]||LC_ALL=C awk -v b="$bps" 'BEGIN{exit !(b < 0)}';then
+echo -e "$Font_Red     E$Font_Suffix"
+return
+fi
+mbps=$(LC_ALL=C awk -v b="$bps" 'BEGIN{
+        v = int(b / 1000000 + 0.5)
+        if (v > 99999) v = 99999
+        if (v < 0) v = 0
+        print v
+    }')
+if [[ $mbps -lt 50 ]];then
+color=$Font_Red
+elif [[ $mbps -lt 200 ]];then
+color=$Font_Yellow
+else
+color=$Font_Green
+fi
+pad=$((6-${#mbps}))
+if ((pad>0));then
+echo "$color$(printf '%*s' "$pad" '')$Font_U$mbps$Font_Suffix"
+else
+echo "$color$Font_U$mbps$Font_Suffix"
+fi
 }
 convert_delay(){
-local num=$1
-local color
-local result
-if [[ ! $num =~ ^-?[0-9]+$ ]];then
-echo -e "$Font_Red     -$Font_Suffix"
+local num="$1"
+local spd_val="${2:--1}"
+local color val
+if [[ ! $num =~ ^-?[0-9]+([.][0-9]+)?$ ]];then
+echo -e "$Font_Red    -$Font_Suffix"
 return
 fi
-if [ "$num" -lt 0 ];then
-echo -e "${Font_Red}RROR  $Font_Suffix"
+if LC_ALL=C awk -v n="$num" 'BEGIN{exit !(n < 0)}';then
+if [[ $spd_val =~ ^-?[0-9]+$ && $spd_val -ge 0 ]];then
+echo -e "$Font_Red    -$Font_Suffix"
+else
+echo -e "${Font_Red}RROR $Font_Suffix"
+fi
 return
 fi
-if [[ $num -eq 0 ]];then
+val=$(LC_ALL=C awk -v n="$num" 'BEGIN{
+        v = int(n + 0.5)
+        if (v > 9999) v = 9999
+        if (v < 0) v = 0
+        print v
+    }')
+if [[ $val -eq 0 ]];then
 color=$Font_Red
-elif [[ $num -ge 1 && $num -le 150 ]];then
+elif [[ $val -le 150 ]];then
 color=$Font_Green
-elif [[ $num -ge 151 && $num -le 240 ]];then
+elif [[ $val -le 240 ]];then
 color=$Font_Yellow
 else
 color=$Font_Red
 fi
-if [[ $num -lt 1000 ]];then
-result=$num
-elif [[ $num -ge 1000 && $num -lt 10000 ]];then
-result="${num:0:1}k"
-elif [[ $num -ge 10000 && $num -lt 100000 ]];then
-result="${num:0:2}k"
-elif [[ $num -ge 100000 && $num -lt 1000000 ]];then
-result=".${num:0:1}m"
-else
-result="1m+"
+echo "$color$(printf '%5s' "$val")$Font_Suffix"
+}
+format_cn_retr(){
+local num="$1"
+local color val
+if [[ ! $num =~ ^-?[0-9]+([.][0-9]+)?$ ]]||LC_ALL=C awk -v n="$num" 'BEGIN{exit !(n < 0)}';then
+echo -e "$Font_Red    -$Font_Suffix"
+return
 fi
-echo "$color$(printf '%6s' "$result")$Font_Suffix"
+val=$(LC_ALL=C awk -v n="$num" 'BEGIN{
+        v = int(n + 0.5)
+        if (v < 0) v = 0
+        if (v > 100) v = 100
+        print v
+    }')
+if [[ $val -le 10 ]];then
+color=$Font_Green
+elif [[ $val -lt 20 ]];then
+color=$Font_Yellow
+else
+color=$Font_Red
+fi
+echo "$color$(printf '%5s' "$val%")$Font_Suffix"
 }
 speedtest_test(){
 ibar_step=36
-local json_data=$(curl -sL "${rawgithub}main/ref/speedtest_cn.json")
-declare -A codemax
-codemax[1]=0
-codemax[2]=0
-codemax[3]=0
-codemax[4]=0
-while IFS=" " read -r code id city cityzh provider providerzh;do
+local -a cn_nodes=(
+"11|ct|CT|电信|bj|Beijing|北京|probe-bucket-beijing.tos-cn-beijing.volces.com"
+"12|ct|CT|电信|sh|ShangHai|上海|probe-bucket-shanghai.tos-cn-shanghai.volces.com"
+"13|ct|CT|电信|gz|GuangZhou|广州|probe-bucket-guangzhou.tos-cn-guangzhou.volces.com"
+"21|cu|CU|联通|bj|Beijing|北京|probe-bucket-beijing.tos-cn-beijing.volces.com"
+"22|cu|CU|联通|sh|ShangHai|上海|probe-bucket-shanghai.tos-cn-shanghai.volces.com"
+"23|cu|CU|联通|gz|GuangZhou|广州|probe-bucket-guangzhou.tos-cn-guangzhou.volces.com"
+"31|cm|CM|移动|bj|Beijing|北京|probe-bucket-beijing.tos-cn-beijing.volces.com"
+"32|cm|CM|移动|sh|ShangHai|上海|probe-bucket-shanghai.tos-cn-shanghai.volces.com"
+"33|cm|CM|移动|gz|GuangZhou|广州|probe-bucket-guangzhou.tos-cn-guangzhou.volces.com")
+local idx=0 entry code isp_l isp_u isp_zh city_l city_en city_zh bucket_host fqdn step_val
+local label pad_len
+for entry in "${cn_nodes[@]}";do
+((idx++))
+IFS='|' read -r code isp_l isp_u isp_zh city_l city_en city_zh bucket_host <<<"$entry"
 if [[ $YY == "cn" ]];then
-scity["$code"]="$cityzh"
-spv["$code"]="$providerzh"
+scity["$code"]="$city_zh"
+spv["$code"]="$isp_zh"
 else
-scity["$code"]="$city"
-spv["$code"]="$provider"
+scity["$code"]="$city_en"
+spv["$code"]="$isp_u"
 fi
-sid["$code"]="$id"
-ten_digit="${code:0:1}"
-one_digit="${code:1}"
-if [[ $one_digit -gt ${codemax[$ten_digit]} ]];then
-codemax["$ten_digit"]="$one_digit"
-fi
-done < <(echo "$json_data"|jq -r '.[] | "\(.code) \(.id) \(.city) \(.cityzh) \(.provider) \(.providerzh)"')
-local skip
-local key
-local pvi
-local pvj
-for ((pvi=1; pvi<=3; pvi++));do
-skip=0
-for ((pvj=1; pvj<=2; pvj++));do
-for ((try=1; codemax[$pvi]-3+pvj-skip>0; try++));do
-key=$((pvj+skip))
-parse_speedtest_result "${sid[$pvi$key]}" "$pvi$key"
-if [[ sout[$pvi${key}1] -eq -1 && sout[$pvi${key}2] -eq -1 && sout[$pvi${key}3] -eq -1 && sout[$pvi${key}4] -eq -1 ]];then
-((skip++))
-((ibar_step-=2))
-else
-break
-fi
-done
+fqdn="tos-v4-$isp_l-$city_l.xykt.de"
+step_val=$((36+idx*12/9))
+parse_speedtest_result "$fqdn" "$bucket_host" "$code" "$step_val"
 if [[ $YY == "cn" ]];then
-tmp_space=$((13-${#scity[$pvi$key]}*2-${#spv[$pvi$key]}*2))
-sresu[$pvi$pvj]="$Font_Cyan${scity[$pvi$key]}${spv[$pvi$key]}$(printf "%${tmp_space}s\n")"
+label="${scity[$code]}${spv[$code]}"
+pad_len=$((12-${#scity[$code]}*2-${#spv[$code]}*2))
 else
-tmp_space=$((10-${#scity[$pvi$key]}))
-sresu[$pvi$pvj]="$Font_Cyan${scity[$pvi$key]}$(printf "%${tmp_space}s\n")${spv[$pvi$key]} $Font_Suffix"
+label="${spv[$code]} ${scity[$code]}"
+pad_len=$((12-${#label}))
 fi
-sresu[$pvi$pvj]+="$(convert_b2m ${sout[$pvi${key}1]})$(convert_delay ${sout[$pvi${key}2]})  $(convert_b2m ${sout[$pvi${key}3]})$(convert_delay ${sout[$pvi${key}4]})"
-done
+((pad_len<0))&&pad_len=0
+if ((pad_len>0));then
+sresu["$code"]="$Font_Cyan$label$(printf '%*s' "$pad_len" '')$Font_Suffix"
+else
+sresu["$code"]="$Font_Cyan$label$Font_Suffix"
+fi
+sresu["$code"]+="$(format_cn_speed "${sout[${code}1]}")$(convert_delay "${sout[${code}2]}" "${sout[${code}1]}")$(format_cn_speed "${sout[${code}3]}")$(convert_delay "${sout[${code}4]}" "${sout[${code}3]}")$(format_cn_retr "${sout[${code}5]}")"
 done
 }
 show_speedtest(){
 echo -ne "\r${sspeedtest[title]}\n"
-local count=0
-local keys=($(echo "${!sresu[@]}"|tr ' ' '\n'|sort -n))
-for key in "${keys[@]}";do
-((count++))
-if ((count%2==0));then
-echo -ne "${sresu[$key]}\n"
-else
-echo -ne "\r${sresu[$key]}||"
-fi
+local c
+for c in 1 2 3;do
+echo -ne "\r${sresu[1$c]}||${sresu[2$c]}\n"
 done
-((count%2!=0))&&echo
+for c in 1 2 3;do
+echo -ne "\r${sresu[3$c]}||\n"
+done
 }
 show_head(){
 echo -ne "\r$(printf '%80s'|tr ' ' '*')\n"
@@ -2722,9 +2939,9 @@ esac
 done
 if [[ $mode_menu -eq 1 ]];then
 if [[ $YY == "cn" ]];then
-eval "bash <(curl -sL https://Check.Place) -N"
+"$BASH" <(curl -sL https://Check.Place) -N
 else
-eval "bash <(curl -sL https://Check.Place) -EN"
+"$BASH" <(curl -sL https://Check.Place) -EN
 fi
 exit 0
 fi
@@ -2953,7 +3170,7 @@ done
 local speedtest_object=()
 local keys=($(echo "${!scity[@]}"|tr ' ' '\n'|sort -n))
 for key in "${keys[@]}";do
-if [[ ${sout[${key}1]} -gt 0 || ${sout[${key}2]} -gt 0 || ${sout[${key}3]} -gt 0 || ${sout[${key}4]} -gt 0 ]];then
+if [[ ${sout[${key}1]:--1} -gt 0 || ${sout[${key}2]:--1} -gt 0 || ${sout[${key}3]:--1} -gt 0 || ${sout[${key}4]:--1} -gt 0 ]];then
 speedtest_object="{
                 \"City\": \"${scity[$key]:-null}\",
                 \"Provider\": \"${spv[$key]:-null}\",
@@ -2961,7 +3178,8 @@ speedtest_object="{
                 \"SendSpeed\": \"${sout[${key}1]:-null}\",
                 \"SendDelay\": \"${sout[${key}2]:-null}\",
                 \"ReceiveSpeed\": \"${sout[${key}3]:-null}\",
-                \"ReceiveDelay\": \"${sout[${key}4]:-null}\"
+                \"ReceiveDelay\": \"${sout[${key}4]:-null}\",
+                \"SendRetransmits\": \"${sout[${key}5]:-null}\"
             }"
 netdata=$(echo "$netdata"|jq --argjson speedtest_object "$speedtest_object" '.Speedtest += [$speedtest_object]')
 fi
