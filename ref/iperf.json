@@ -51,10 +51,10 @@
   },
   {
     "code": 32,
-    "server": "nyc.speedtest.clouvider.net",
-    "portl": 5200,
-    "portu": 5209,
-    "provider": "Clouvider",
+    "server": "speedtest.nyc1.us.leaseweb.net",
+    "portl": 5201,
+    "portu": 5210,
+    "provider": "LeaseWeb",
     "countrycode": "US",
     "city": "NewYork",
     "cityzh": "纽约"
@@ -81,22 +81,22 @@
   },
   {
     "code": 43,
-    "server": "iperf-ams-nl.eranium.net",
+    "server": "speedtest-mweb-cpt.as20011.net",
     "portl": 5201,
     "portu": 5210,
-    "provider": "Eranium",
-    "countrycode": "NL",
-    "city": "Armsterdam",
-    "cityzh": "阿姆斯特丹"
+    "provider": "Mweb",
+    "countrycode": "ZA",
+    "city": "CapeTown",
+    "cityzh": "开普敦"
   },
   {
     "code": 51,
-    "server": "148.230.60.200",
-    "portl": 30001,
-    "portu": 30009,
-    "provider": "FortiSASE",
-    "countrycode": "BR",
-    "city": "SãoPaulo",
-    "cityzh": "圣保罗"
+    "server": "sp13.wom.cl",
+    "portl": 5201,
+    "portu": 5210,
+    "provider": "WOMChile",
+    "countrycode": "CL",
+    "city": "Concepción",
+    "cityzh": "智利南部"
   }
 ]
