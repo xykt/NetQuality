@@ -9,7 +9,7 @@
 # strictly preserve all latest sponsor ANSI displays (content, styling, timing,
 # and dimensions) verbatim, and display the Original Project URL in all reports.
 # ==============================================================================
-script_version="v2026-12-28"
+script_version="v2026-12-29"
 check_bash(){
 local current_bash_version=$(bash --version|head -n 1|awk '{for(i=1;i<=NF;i++) if ($i ~ /^[0-9]+\.[0-9]+(\.[0-9]+)?/) print $i}')
 local major_version=$(echo "$current_bash_version"|cut -d'.' -f1)
@@ -213,6 +213,7 @@ shead[ltitle]=26
 shead[ptime]=$(printf '%11s' '')
 sbgp[title]="1. BGP Information (${Font_I}BGP.TOOLS & HE.NET$Font_Suffix)"
 sbgp[ipinfo]="Reg Info:           "
+sbgp[prefix]="IP Prefix:          "
 sbgp[country]="Region:             "
 sbgp[address]="Address:            "
 sbgp[geofeed]="GeoFeed:            "
@@ -311,6 +312,7 @@ shead[ltitle]=18
 shead[ptime]=$(printf '%12s' '')
 sbgp[title]="一、BGP信息（${Font_I}BGP.TOOLS & HE.NET$Font_Suffix）"
 sbgp[ipinfo]="注册信息：          "
+sbgp[prefix]="网段信息：          "
 sbgp[country]="地区：              "
 sbgp[address]="地址：              "
 sbgp[geofeed]="地理数据供给：      "
@@ -664,6 +666,60 @@ else
 IPhide=""
 fi
 }
+format_prefix_cidr(){
+local cidr="${1%%,*}"
+cidr="${cidr//[[:space:]]/}"
+[[ -z $cidr || $cidr == "null" ]]&&echo ""&&return
+if [[ $fullIP -eq 1 ]];then
+echo "$cidr"
+return
+fi
+if [[ $cidr == */* ]];then
+local net="${cidr%%/*}"
+local plen="${cidr##*/}"
+if [[ $plen =~ ^[0-9]+$ ]];then
+if [[ $net =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]];then
+local o1="${BASH_REMATCH[1]}"
+local o2="${BASH_REMATCH[2]}"
+if ((plen<=16));then
+echo "$cidr"
+elif ((plen<=24));then
+echo "$o1.$o2.*.0/$plen"
+else
+echo "$o1.$o2.*.*/$plen"
+fi
+return
+elif [[ $net == *:* ]];then
+if ((plen<=48));then
+echo "$cidr"
+else
+local net_lower="${net,,}"
+local left_part right_part z zeros
+local -a left_arr=() right_arr=() full_arr=()
+if [[ $net_lower == *"::"* ]];then
+left_part="${net_lower%%::*}"
+right_part="${net_lower#*::}"
+[[ -n $left_part ]]&&IFS=':' read -r -a left_arr <<<"$left_part"
+[[ -n $right_part ]]&&IFS=':' read -r -a right_arr <<<"$right_part"
+zeros=$((8-${#left_arr[@]}-${#right_arr[@]}))
+for z in "${left_arr[@]}";do full_arr+=("$z");done
+for ((z=0; z<zeros; z++));do full_arr+=("0");done
+for z in "${right_arr[@]}";do full_arr+=("$z");done
+else
+IFS=':' read -r -a full_arr <<<"$net_lower"
+fi
+if [[ ${#full_arr[@]} -ge 3 && ${full_arr[0]} =~ ^[0-9a-f]{1,4}$ && ${full_arr[1]} =~ ^[0-9a-f]{1,4}$ && ${full_arr[2]} =~ ^[0-9a-f]{1,4}$ ]];then
+printf '%x:%x:%x:*::/%d\n' "$((16#${full_arr[0]}))" "$((16#${full_arr[1]}))" "$((16#${full_arr[2]}))" "$plen"
+else
+echo "$cidr"
+fi
+fi
+return
+fi
+fi
+fi
+echo "$cidr"
+}
 calculate_display_width(){
 local string="$1"
 local length=0
@@ -946,6 +1002,64 @@ fi
 ROWS=$(echo "$RESULT"|sed -n '/<table id="peersTable"/,/<\/table>/p'|grep "<tr>"|wc -l)
 conn[peers]=$((ROWS-1))
 }
+calc_conn_fallback(){
+if [[ -z ${conn[upstreams]} || ${conn[upstreams]} -eq -1 ]];then
+local up_cnt=0
+local id
+for id in "${!cupstream[@]}";do
+if [[ ${cupstream[$id]} == "true" ]];then
+up_cnt=$((up_cnt+1))
+fi
+done
+if ((up_cnt>0));then
+conn[upstreams]=$up_cnt
+fi
+fi
+if [[ -n ${conn[ix]} && ${conn[ix]} -ge 0 && -n ${conn[upstreams]} && ${conn[upstreams]} -ne -1 && -n ${conn[peers]} && ${conn[peers]} -ge 0 ]];then
+return
+fi
+local asn_num=""
+if [[ -n ${bgp[asn]} ]];then
+asn_num="${bgp[asn]%%,*}"
+asn_num=$(echo "$asn_num"|sed -E 's/^[[:space:]]*[Aa][Ss]//; s/[^0-9].*$//; s/^0+//')
+fi
+if [[ ! $asn_num =~ ^[1-9][0-9]*$ ]];then
+asn_num=""
+local tid
+for tid in "${!ctarget[@]}";do
+if [[ ${ctarget[$tid]} == "true" && ${casn[$tid]} =~ ^[1-9][0-9]*$ ]];then
+asn_num="${casn[$tid]}"
+break
+fi
+done
+fi
+[[ ! $asn_num =~ ^[1-9][0-9]*$ ]]&&return
+local curl_ip_opt=""
+[[ $1 -eq 4 ]]&&curl_ip_opt="-4"
+if [[ -z ${conn[upstreams]} || ${conn[upstreams]} -eq -1 || -z ${conn[peers]} || ${conn[peers]} -lt 0 ]];then
+local caida_resp=$(curl $CurlARG $curl_ip_opt --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://api.asrank.caida.org/v2/restful/asns/$asn_num")
+if [[ -z ${conn[upstreams]} || ${conn[upstreams]} -eq -1 ]];then
+local up_val=$(echo "$caida_resp"|jq -r '.data.asn.asnDegree.provider' 2>/dev/null)
+if [[ $up_val =~ ^[0-9]+$ ]];then
+conn[upstreams]="$up_val"
+fi
+fi
+if [[ -z ${conn[peers]} || ${conn[peers]} -lt 0 ]];then
+local peer_val=$(echo "$caida_resp"|jq -r '.data.asn.asnDegree.peer' 2>/dev/null)
+if [[ $peer_val =~ ^[0-9]+$ ]];then
+conn[peers]="$peer_val"
+fi
+fi
+fi
+if [[ -z ${conn[ix]} || ${conn[ix]} -lt 0 ]];then
+local pdb_resp=$(curl $CurlARG $curl_ip_opt --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://www.peeringdb.com/api/net?asn=$asn_num")
+local ix_val=$(echo "$pdb_resp"|jq -r '.data[0].ix_count' 2>/dev/null)
+if [[ $ix_val =~ ^[0-9]+$ ]];then
+conn[ix]="$ix_val"
+conn[ix_fallback]=1
+fi
+fi
+}
 get_bgp(){
 bgp[org]="${bgp[org]:-${getbgp[org-name]:-${getbgp[organization]:-${getbgp[orgname]:-${getbgp[owner]:-${getbgp[dscr]%%,*:-${getbgp[netname]:-${getbgp[ownerid]:-${getbgp[mnt-by]}}}}}}}}}"
 [[ ${getbgp[source]} =~ ^(RIPE|APNIC|ARIN|LACNIC|AFRINIC)$ ]]&&bgp[rir]="${getbgp[source]}"
@@ -1069,6 +1183,216 @@ bgp[ip0]="${bgp[prefix]%%/*}"
 bgp[prefixnum]="${bgp[prefix]##*/}"
 fi
 get_bgp
+}
+db_bgp_fallback(){
+if [[ -n ${bgp[asn]} && -n ${bgp[org]} && -n ${bgp[prefix]} && -n ${bgp[prefixnum]} &&
+-n ${bgp[rir]} && -n ${bgp[countrycode]} && -n ${bgp[address]} &&
+-n ${bgp[regdate]} && -n ${bgp[moddate]} ]];then
+return
+fi
+local curl_ip_opt=""
+[[ $1 -eq 4 ]]&&curl_ip_opt="-4"
+local holder_fallback=""
+if [[ -z ${bgp[asn]} || -z ${bgp[prefix]} || -z ${bgp[prefixnum]} || -z ${bgp[org]} ]];then
+local po_resp=$(curl $CurlARG $curl_ip_opt --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://stat.ripe.net/data/prefix-overview/data.json?resource=$IP")
+if [[ -n $po_resp && "$(echo "$po_resp"|jq -r '.data | type' 2>/dev/null)" == "object" ]];then
+if [[ -z ${bgp[prefix]} || -z ${bgp[prefixnum]} ]];then
+local po_announced=$(echo "$po_resp"|jq -r '.data.announced // false' 2>/dev/null)
+local po_prefix=$(echo "$po_resp"|jq -r '.data.resource // empty' 2>/dev/null)
+if [[ $po_announced == "true" && $po_prefix == */* && ${po_prefix##*/} =~ ^[0-9]+$ ]];then
+bgp[prefix]="${po_prefix,,}"
+bgp[ip0]="${bgp[prefix]%%/*}"
+bgp[prefixnum]="${bgp[prefix]##*/}"
+fi
+fi
+if [[ -z ${bgp[asn]} ]];then
+local po_asn=$(echo "$po_resp"|jq -r '.data.asns[0].asn // empty' 2>/dev/null)
+if [[ $po_asn =~ ^[1-9][0-9]*$ ]];then
+bgp[asn]="AS$po_asn"
+fi
+fi
+holder_fallback=$(echo "$po_resp"|jq -r '(.data.asns[0].holder // "") | gsub("[\r\n]+"; " ") | gsub("[\"\\\\]"; "") | gsub("[[:space:]]+"; " ") | sub("^ "; "") | sub(" $"; "")' 2>/dev/null)
+fi
+fi
+if [[ -z ${bgp[asn]} ]];then
+local tid
+for tid in "${!ctarget[@]}";do
+if [[ ${ctarget[$tid]} == "true" && ${casn[$tid]} =~ ^[1-9][0-9]*$ ]];then
+bgp[asn]="AS${casn[$tid]}"
+break
+fi
+done
+fi
+local rdap_ok=0
+if [[ -z ${bgp[org]} || -z ${bgp[rir]} || -z ${bgp[countrycode]} || -z ${bgp[address]} ||
+-z ${bgp[regdate]} || -z ${bgp[moddate]} || -z ${bgp[prefix]} || -z ${bgp[prefixnum]} || -z ${bgp[asn]} ]];then
+local rdap_resp=$(curl $CurlARG $curl_ip_opt --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://rdap.org/ip/$IP")
+if [[ -n $rdap_resp && "$(echo "$rdap_resp"|jq -r '.objectClassName // empty' 2>/dev/null)" == "ip network" ]];then
+rdap_ok=1
+if [[ -z ${bgp[rir]} ]];then
+local rdap_rir=$(echo "$rdap_resp"|jq -r '
+                    (
+                        [(.notices[]? | select(.title == "Source") | .description[]?), (.port43 // empty), (.links[]? | select(.rel == "self") | .href)]
+                        | map(select(type == "string")) | join(" ") | ascii_downcase
+                    ) as $s |
+                    if ($s | test("ripe")) then "RIPE"
+                    elif ($s | test("arin")) then "ARIN"
+                    elif ($s | test("apnic|jpnic|krnic|cnnic|twnic|idnic|irinn|vnnic")) then "APNIC"
+                    elif ($s | test("lacnic|registro\\.br|nic\\.mx")) then "LACNIC"
+                    elif ($s | test("afrinic")) then "AFRINIC"
+                    else "" end
+                ' 2>/dev/null)
+[[ $rdap_rir =~ ^(RIPE|APNIC|ARIN|LACNIC|AFRINIC)$ ]]&&bgp[rir]="$rdap_rir"
+fi
+if [[ -z ${bgp[countrycode]} ]];then
+local rdap_cc=$(echo "$rdap_resp"|jq -r '.country // empty' 2>/dev/null)
+rdap_cc="${rdap_cc^^}"
+[[ $rdap_cc =~ ^[A-Z]{2}$ ]]&&bgp[countrycode]="$rdap_cc"
+fi
+if [[ -z ${bgp[regdate]} ]];then
+local rdap_reg=$(echo "$rdap_resp"|jq -r '([.events[]? | select(.eventAction == "registration") | .eventDate] | .[0] // empty)' 2>/dev/null)
+[[ -n $rdap_reg ]]&&bgp[regdate]="$(parse_date "${rdap_reg%%T*}")"
+fi
+if [[ -z ${bgp[moddate]} ]];then
+local rdap_mod=$(echo "$rdap_resp"|jq -r '([.events[]? | select(.eventAction == "last changed") | .eventDate] | .[0] // empty)' 2>/dev/null)
+[[ -n $rdap_mod ]]&&bgp[moddate]="$(parse_date "${rdap_mod%%T*}")"
+fi
+if [[ -z ${bgp[org]} ]];then
+local rdap_org=$(echo "$rdap_resp"|jq -r '
+                    def vval($k): ((.vcardArray[1]? // [] | map(select(type == "array" and .[0] == $k)) | .[0][3]?) | if type == "string" and length > 0 then . else null end);
+                    def has_role($r): ((.roles // []) | index($r) != null);
+                    (
+                        [.entities[]? | select(has_role("registrant") and vval("kind") == "org") | (vval("fn") // vval("org"))] +
+                        [.remarks[]? | select((.title // "" | ascii_downcase) == "description") | .description[0]?] +
+                        [.entities[]? | select(has_role("registrant")) | (vval("org") // vval("fn"))] +
+                        [.entities[]? | select(vval("kind") == "org") | (vval("fn") // vval("org"))] +
+                        [.name?]
+                    ) | map(select(type == "string" and length > 0)) | .[0] // empty
+                    | gsub("[\r\n]+"; " ") | gsub("[\"\\\\]"; "") | gsub("[[:space:]]+"; " ") | sub("^ "; "") | sub(" $"; "")
+                ' 2>/dev/null)
+[[ -n $rdap_org ]]&&bgp[org]="$rdap_org"
+fi
+if [[ -z ${bgp[address]} ]];then
+local rdap_addr=$(echo "$rdap_resp"|jq -r '
+                    def vval($k): ((.vcardArray[1]? // [] | map(select(type == "array" and .[0] == $k)) | .[0][3]?) | if type == "string" and length > 0 then . else null end);
+                    def vadr: (.vcardArray[1]? // [] | map(select(type == "array" and .[0] == "adr")) | .[0] |
+                        if . == null then null
+                        elif (.[1]?.label? | type) == "string" and (.[1].label | length) > 0 then .[1].label
+                        elif (.[3]? | type) == "array" then ([.[3][] | if type == "array" then join(", ") else tostring end | select(length > 0)] | if length > 0 then join(", ") else null end)
+                        else null end);
+                    def has_role($r): ((.roles // []) | index($r) != null);
+                    (
+                        [.entities[]? | select(has_role("registrant") and vval("kind") == "org") | vadr] +
+                        [.entities[]? | select(has_role("registrant")) | vadr] +
+                        [.entities[]? | select(has_role("administrative") or has_role("technical")) | vadr] +
+                        [.remarks[]? | select((.title // "" | ascii_downcase) == "description" and ((.description // []) | length) > 1) | (.description[1:] | join(", "))]
+                    ) | map(select(type == "string" and length > 0)) | .[0] // empty
+                    | gsub("\r"; "") | gsub("\n+"; ", ") | gsub("[\"\\\\]"; "") | gsub(",[[:space:]]*,"; ",") | gsub("[[:space:]]*,[[:space:]]*"; ", ") | gsub("[[:space:]]+"; " ") | sub("^[, ]+"; "") | sub("[, ]+$"; "")
+                ' 2>/dev/null)
+[[ -n $rdap_addr ]]&&bgp[address]="$rdap_addr"
+fi
+if [[ -z ${bgp[geofeed]} ]];then
+local rdap_gf=$(echo "$rdap_resp"|jq -r '
+                    (
+                        [.links[]? | select(.rel == "geofeed") | .href] +
+                        [.remarks[]?.description[]? | select(type == "string") | try capture("(?i)geofeed[[:space:]:]+(?<u>https?://[^[:space:]\"\\\\]+)").u catch empty]
+                    ) | map(select(type == "string" and test("^https?://"))) | .[0] // empty
+                ' 2>/dev/null)
+[[ $rdap_gf =~ ^https?:// ]]&&bgp[geofeed]="$rdap_gf"
+fi
+if [[ -z ${bgp[prefix]} || -z ${bgp[prefixnum]} ]];then
+local rdap_pfx=$(echo "$rdap_resp"|jq -r '
+                    .cidr0_cidrs[0]? | select(. != null) |
+                    ((.v4prefix // .v6prefix // empty) + "/" + ((.length // empty) | tostring))
+                ' 2>/dev/null)
+if [[ $rdap_pfx == */* && ${rdap_pfx##*/} =~ ^[0-9]+$ ]];then
+bgp[prefix]="${rdap_pfx,,}"
+bgp[ip0]="${bgp[prefix]%%/*}"
+bgp[prefixnum]="${bgp[prefix]##*/}"
+fi
+fi
+if [[ -z ${bgp[asn]} ]];then
+local rdap_asn=$(echo "$rdap_resp"|jq -r '(.arin_originas0_originautnums[0]? // .nicbr_autnum? // empty) | tostring' 2>/dev/null)
+[[ $rdap_asn =~ ^[1-9][0-9]*$ ]]&&bgp[asn]="AS$rdap_asn"
+fi
+fi
+fi
+if [[ -z ${bgp[rir]} ]];then
+local rir_resp=$(curl $CurlARG $curl_ip_opt --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://stat.ripe.net/data/rir/data.json?resource=$IP")
+local rir_val=$(echo "$rir_resp"|jq -r '.data.rirs[0].rir // empty' 2>/dev/null)
+case "${rir_val^^}" in
+*RIPE*)bgp[rir]="RIPE";;
+*APNIC*)bgp[rir]="APNIC";;
+*ARIN*)bgp[rir]="ARIN";;
+*LACNIC*)bgp[rir]="LACNIC";;
+*AFRINIC*)bgp[rir]="AFRINIC"
+esac
+fi
+if [[ -z ${bgp[countrycode]} ]];then
+local geo_resp=$(curl $CurlARG $curl_ip_opt --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://stat.ripe.net/data/rir-geo/data.json?resource=$IP")
+local geo_cc=$(echo "$geo_resp"|jq -r '.data.located_resources[0].location // empty' 2>/dev/null)
+geo_cc="${geo_cc^^}"
+[[ $geo_cc =~ ^[A-Z]{2}$ ]]&&bgp[countrycode]="$geo_cc"
+fi
+if [[ $rdap_ok -eq 0 && (-z ${bgp[org]} || -z ${bgp[address]} || -z ${bgp[regdate]} || -z ${bgp[moddate]} || -z ${bgp[countrycode]}) ]];then
+local wh_resp=$(curl $CurlARG $curl_ip_opt --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://stat.ripe.net/data/whois/data.json?resource=$IP")
+if [[ -n $wh_resp && "$(echo "$wh_resp"|jq -r '.data.records | type' 2>/dev/null)" == "array" ]];then
+getbgp=()
+local wh_k wh_v last_k=""
+while IFS=$'\t' read -r wh_k wh_v;do
+wh_k="${wh_k,,}"
+[[ ! $wh_k =~ ^[a-z0-9-]+$ || -z $wh_v ]]&&continue
+if [[ $wh_k == "$last_k" ]];then
+getbgp["$wh_k"]+=", $wh_v"
+elif [[ -z ${getbgp[$wh_k]} ]];then
+getbgp["$wh_k"]="$wh_v"
+last_k="$wh_k"
+else
+last_k=""
+fi
+done < <(echo "$wh_resp"|jq -r '((.data.records // [])[]?[]?, (.data.irr_records // [])[]?[]?) | select(.key != null and .value != null) | (.value | tostring | gsub("[\r\n]+"; " ") | gsub("[\"\\\\]"; "") | gsub("[[:space:]]+"; " ") | sub("^ "; "") | sub(" $"; "")) as $v | select(($v | length) > 0) | "\(.key)\t\($v)"' 2>/dev/null)
+[[ -z ${bgp[org]} && -z ${getbgp[org-name]} && -z ${getbgp[organization]} && -z ${getbgp[orgname]} && -z ${getbgp[owner]} && -n ${getbgp[descr]} ]]&&getbgp[dscr]="${getbgp[descr]}"
+for wh_k in created regdate last-modified updated changed;do
+[[ -n ${getbgp[$wh_k]} ]]&&getbgp["$wh_k"]="${getbgp[$wh_k]%%T*}"
+done
+if [[ -z ${bgp[asn]} ]];then
+local wh_asn="${getbgp[origin]:-${getbgp[originas]:-${getbgp[aut-num]}}}"
+wh_asn=$(echo "${wh_asn%%,*}"|sed -E 's/^[[:space:]]*[Aa][Ss]//; s/[^0-9].*$//; s/^0+//')
+[[ $wh_asn =~ ^[1-9][0-9]*$ ]]&&bgp[asn]="AS$wh_asn"
+fi
+if [[ -z ${bgp[prefix]} || -z ${bgp[prefixnum]} ]];then
+local wh_pfx="${getbgp[route]:-${getbgp[route6]:-${getbgp[cidr]:-${getbgp[inetnum]:-${getbgp[inet6num]}}}}}"
+wh_pfx="${wh_pfx%%,*}"
+if [[ $wh_pfx == */* && ${wh_pfx##*/} =~ ^[0-9]+$ ]];then
+bgp[prefix]="${wh_pfx,,}"
+bgp[ip0]="${bgp[prefix]%%/*}"
+bgp[prefixnum]="${bgp[prefix]##*/}"
+fi
+fi
+get_bgp
+fi
+fi
+if [[ -z ${bgp[org]} && -n $holder_fallback ]];then
+bgp[org]="$holder_fallback"
+fi
+if [[ -z ${bgp[org]} ]];then
+local cid
+for cid in "${!ctarget[@]}";do
+if [[ ${ctarget[$cid]} == "true" && -n ${corg[$cid]} && ${corg[$cid]} != "unknown" ]];then
+bgp[org]="${corg[$cid]}"
+break
+fi
+done
+fi
+if [[ -n ${bgp[countrycode]} && -z ${bgp[country]} && -n $ISO3166 ]];then
+bgp[country]=$(echo "$ISO3166"|jq --arg code "${bgp[countrycode]}" -r '.[] | select(.["alpha-2"] == $code) | .name // ""' 2>/dev/null)
+[[ -z ${bgp[region]} ]]&&bgp[region]=$(echo "$ISO3166"|jq --arg code "${bgp[countrycode]}" -r '.[] | select(.["alpha-2"] == $code) | .region // ""' 2>/dev/null)
+[[ -z ${bgp[subregion]} ]]&&bgp[subregion]=$(echo "$ISO3166"|jq --arg code "${bgp[countrycode]}" -r '.[] | select(.["alpha-2"] == $code) | ."sub-region" // ""' 2>/dev/null)
+[[ -z ${bgp[intermediateregion]} ]]&&bgp[intermediateregion]=$(echo "$ISO3166"|jq --arg code "${bgp[countrycode]}" -r '.[] | select(.["alpha-2"] == $code) | ."intermediate-region" // ""' 2>/dev/null)
+[[ ${bgp[region]} == "null" ]]&&bgp[region]=""
+[[ ${bgp[subregion]} == "null" ]]&&bgp[subregion]=""
+[[ ${bgp[intermediateregion]} == "null" ]]&&bgp[intermediateregion]=""
+fi
 }
 get_neighbor(){
 local temp_info="$Font_Cyan$Font_B${sinfo[neighbor]}$Font_Suffix"
@@ -1358,12 +1682,12 @@ local rmode="$2"
 local rnum="$3"
 local ipv="$4"
 local response
-local max_retries=10
+local max_retries=3
 local retry_delay=5
 local retry_count=0
 while [[ $retry_count -lt $max_retries ]];do
 response=$(timeout -s SIGKILL 50 nexttrace -p 80 -q 8 -"$ipv" --"$rmode" --raw --psize 1400 "$domain" 2>/dev/null)
-[[ $response != *"*please try again later*"* && $response == *"traceroute to"* ]]&&break
+[[ $response != *"*please try again later*"* && $response == *"NextTrace API"* ]]&&break
 retry_count=$((retry_count+1))
 [[ $retry_count -lt $max_retries ]]&&sleep "$retry_delay"
 done
@@ -1642,7 +1966,7 @@ rdomain[6]="sh-cm-v$ipv.ip.zstaticcdn.com"
 rdomain[7]="gd-ct-v$ipv.ip.zstaticcdn.com"
 rdomain[8]="gd-cu-v$ipv.ip.zstaticcdn.com"
 rdomain[9]="gd-cm-v$ipv.ip.zstaticcdn.com"
-local max_threads=18
+local max_threads=10
 local available_memory=1024
 [[ "$(uname)" != "Darwin" ]]&&available_memory=$(free -m|awk '/Mem:/ {print $7}')
 local max_threads_by_memory=$(echo "$available_memory / 28"|bc)
@@ -2764,14 +3088,17 @@ echo -ne "\r$(printf '%80s'|tr ' ' '*')\n"
 }
 show_bgp(){
 echo -ne "\r${sbgp[title]}\n"
-if [[ -n ${bgp[asn]} && ${bgp[asn]} != "null" || -n ${bgp[org]} && ${bgp[org]} != "null" || -n ${bgp[prefixnum]} && ${bgp[prefixnum]} != "null" || -n ${bgp[rir]} && ${bgp[rir]} != "null" ]];then
+local raw_cidr="${bgp[prefix]}"
+[[ -z $raw_cidr && -n ${bgp[ip0]} && -n ${bgp[prefixnum]} ]]&&raw_cidr="${bgp[ip0]}/${bgp[prefixnum]}"
+local display_cidr=""
+[[ -n $raw_cidr && $raw_cidr != "null" ]]&&display_cidr=$(format_prefix_cidr "$raw_cidr")
+[[ -n $display_cidr ]]&&echo -ne "\r$Font_Cyan${sbgp[prefix]}$Font_Green$display_cidr$Font_Suffix\n"
+if [[ -n ${bgp[asn]} && ${bgp[asn]} != "null" || -n ${bgp[org]} && ${bgp[org]} != "null" || -n ${bgp[rir]} && ${bgp[rir]} != "null" ]];then
 local tmpstr=""
 local tmpinfo=""
 [[ -n ${bgp[rir]} && ${bgp[rir]} != "null" ]]&&tmpinfo="${bgp[rir]}"&&tmpstr=", "
 [[ -n ${bgp[asn]} && ${bgp[asn]} != "null" ]]&&tmpinfo="$tmpinfo$tmpstr${bgp[asn]}"&&tmpstr=" "
-[[ -n ${bgp[org]} && ${bgp[org]} != "null" ]]&&tmpinfo="$tmpinfo$tmpstr${bgp[org]}"&&tmpstr=", "
-[[ $tmpstr == " " ]]&&tmpstr=", "
-[[ -n ${bgp[prefixnum]} && ${bgp[prefixnum]} != "null" ]]&&tmpinfo="$tmpinfo${tmpstr}Prefix/${bgp[prefixnum]}"
+[[ -n ${bgp[org]} && ${bgp[org]} != "null" ]]&&tmpinfo="$tmpinfo$tmpstr${bgp[org]}"
 echo -ne "\r$Font_Cyan${sbgp[ipinfo]}$Font_Green$(wrap_text 20 "$tmpinfo")$Font_Suffix\n"
 fi
 if [[ -n ${bgp[regdate]} && -n ${bgp[moddate]} ]];then
@@ -2834,7 +3161,7 @@ echo -ne "\r$Font_Cyan${slocal[qdisc]}$Font_Green$(printf '%-13s' "${gettcp[qdis
 }
 show_conn(){
 echo -ne "\r${sconn[title]}\n"
-if [[ ${conn[ix]} -eq 99 ]];then
+if [[ ${conn[ix]} -eq 99 && ${conn[ix_fallback]} != "1" ]];then
 echo -ne "\r$Font_Cyan${sconn[ix]}$Font_Green$(printf '%-10s' "${conn[ix]}+")"
 elif [[ ${conn[ix]} -eq -1 ]];then
 echo -ne "\r$Font_Cyan${sconn[ix]}$Font_Green$(printf '%-10s' "-")"
@@ -3171,9 +3498,14 @@ head_updates+=".Head |= . + { Version: \"${script_version:-null}\" } | "
 local first_asn
 first_asn=$(echo "${bgp[asn]}"|awk -F',' '{print $1}'|sed 's/^AS//')
 first_asn=${first_asn:-null}
+local bgp_cidr=""
+local raw_bgp_cidr="${bgp[prefix]}"
+[[ -z $raw_bgp_cidr && -n ${bgp[ip0]} && -n ${bgp[prefixnum]} ]]&&raw_bgp_cidr="${bgp[ip0]}/${bgp[prefixnum]}"
+[[ -n $raw_bgp_cidr && $raw_bgp_cidr != "null" ]]&&bgp_cidr=$(format_prefix_cidr "$raw_bgp_cidr")
 bgp_updates+=".BGP |= . + { ASN: \"$first_asn\" } | "
 bgp_updates+=".BGP |= . + { Organization: \"${bgp[org]:-null}\" } | "
 bgp_updates+=".BGP |= . + { Prefix: ${bgp[prefixnum]:-null} } | "
+bgp_updates+=".BGP |= . + { CIDR: \"${bgp_cidr:-null}\" } | "
 bgp_updates+=".BGP |= . + { RIR: \"${bgp[rir]:-null}\" } | "
 bgp_updates+=".BGP |= . + { RegDate: \"${bgp[regdate]:-null}\" } | "
 bgp_updates+=".BGP |= . + { ModDate: \"${bgp[moddate]:-null}\" } | "
@@ -3299,6 +3631,8 @@ netdata='{
 countRunTimes
 [[ $mode_skip != *"1"* || $mode_skip != *"3"* ]]&&db_bgptools $2
 [[ $mode_skip != *"1"* ]]&&db_henet $2
+[[ $mode_skip != *"1"* ]]&&db_bgp_fallback $2
+[[ $mode_skip != *"3"* ]]&&calc_conn_fallback $2
 [[ $mode_skip != *"1"* && $2 -eq 4 && -n ${bgp[prefixnum]} ]]&&get_neighbor
 getnat=()
 [[ $mode_skip != *"2"* && $2 -eq 4 ]]&&get_nat
