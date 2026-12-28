@@ -84,6 +84,11 @@ declare -A spv
 declare -A sid
 declare -A sout
 declare -A sresu
+declare -A wsite
+declare -A wdm
+declare -A wavg
+declare -A wloss
+declare -A wresu
 declare -A rww
 declare -A rcn
 declare -A routww
@@ -118,6 +123,7 @@ declare -A sdelay
 declare -A sroute
 declare -A siperf
 declare -A sspeedtest
+declare -A swebdelay
 declare -A stail
 declare ibar=0
 declare bar_pid
@@ -144,6 +150,7 @@ declare mode_output=0
 declare mode_privacy=0
 declare ping_test_count=10
 declare pingww_test_count=12
+declare webdelay_test_count=20
 declare usesudo="sudo"
 declare netdata
 shelp_lines=(
@@ -168,7 +175,7 @@ shelp_lines=(
 "            -M                             Run with Interactive Interface             交互界面方式运行"
 "            -P                             Ping mode                                  三网延迟模式"
 "            -R [Province]                  Route mode [Specify Province]              三网完整路由模式[可选指定省份]"
-"            -S 1234567                     Skip sections by number                    跳过相应章节")
+"            -S 12345678                    Skip sections by number                    跳过相应章节")
 shelp=$(printf "%s\n" "${shelp_lines[@]}")
 set_language(){
 case "$YY" in
@@ -203,6 +210,8 @@ sinfo[iperf]="Checking Global Transfer of "
 sinfo[liperf]=28
 sinfo[delayww]="Checking Global TCP Delay"
 sinfo[ldelayww]=25
+sinfo[webdelay]="Checking Popular Sites TCP Delay"
+sinfo[lwebdelay]=32
 shead[title]="NET QUALITY CHECK REPORT: "
 shead[ver]="Version: $script_version"
 shead[bash]="bash <(curl -sL https://Check.Place) -EN"
@@ -266,6 +275,7 @@ sspeedtest[title]="6. CN Speed   $Font_I${Font_U}Snd$Font_Suffix ${Font_I}Delay 
 siperf[title]="7. Global Network   $Font_I${Font_U}Send$Font_Suffix ${Font_I}Retr ${Font_U}Recv$Font_Suffix ${Font_I}Retr$Font_Suffix||Unit: ms ${Font_U}Mbps$Font_Suffix$Font_I Delay ${Font_U}Send$Font_Suffix ${Font_I}Retr ${Font_U}Recv$Font_Suffix ${Font_I}Retr$Font_Suffix"
 siperf[send]=" Send"
 siperf[recv]=" Receive"
+swebdelay[title]="8. Site Delay    ${Font_I}ms$Font_Suffix||Stream  ${Font_I}Delay Loss$Font_Suffix||SNS/AI  ${Font_I}Delay Loss$Font_Suffix||CDN/DL   ${Font_I}Delay Loss$Font_Suffix"
 stail[stoday]="Network Checks Today: "
 stail[stotal]="; Total: "
 stail[thanks]=". Thanks for running xy scripts!"
@@ -302,6 +312,8 @@ sinfo[iperf]="正在检测国际互连："
 sinfo[liperf]=18
 sinfo[delayww]="正在检测国际互连TCP大包延迟"
 sinfo[ldelayww]=27
+sinfo[webdelay]="正在检测主流网站TCP延迟"
+sinfo[lwebdelay]=23
 shead[title]="网络质量体检报告："
 shead[ver]="脚本版本：$script_version"
 shead[bash]="bash <(curl -sL https://Check.Place) -N"
@@ -365,6 +377,7 @@ sspeedtest[title]="六、国内测速  $Font_I$Font_U回程$Font_Suffix $Font_I�
 siperf[title]="七、国际互连   $Font_I延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix||单位：ms ${Font_U}Mbps$Font_Suffix$Font_I  延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix"
 siperf[send]="之发送"
 siperf[recv]="之接收"
+swebdelay[title]="八、主流网站延迟 ${Font_I}ms$Font_Suffix||流媒体   $Font_I延迟 丢包$Font_Suffix||社交/AI  $Font_I延迟 丢包$Font_Suffix||内容分发  $Font_I延迟 丢包$Font_Suffix"
 stail[stoday]="今日网络检测量："
 stail[stotal]="；总检测量："
 stail[thanks]="。感谢使用xy系列脚本！"
@@ -3070,6 +3083,201 @@ for c in 1 2 3;do
 echo -ne "\r${sresu[3$c]}||\n"
 done
 }
+format_web_delay(){
+local num="$1"
+local color val
+if [[ ! $num =~ ^-?[0-9]+([.][0-9]+)?$ ]]||LC_ALL=C awk -v n="$num" 'BEGIN{exit !(n < 0)}';then
+echo -e "$Font_Red   -$Font_Suffix"
+return
+fi
+val=$(LC_ALL=C awk -v n="$num" 'BEGIN{
+        v = int(n + 0.5)
+        if (v < 0) v = 0
+        if (v > 999) v = 999
+        print v
+    }')
+if [[ $val -le 150 ]];then
+color=$Font_Green
+elif [[ $val -le 240 ]];then
+color=$Font_Yellow
+else
+color=$Font_Red
+fi
+echo "$color$(printf '%4s' "$val")$Font_Suffix"
+}
+format_web_loss(){
+local num="$1"
+local color val
+if [[ ! $num =~ ^-?[0-9]+([.][0-9]+)?$ ]]||LC_ALL=C awk -v n="$num" 'BEGIN{exit !(n < 0)}';then
+echo -e "$Font_Red   -$Font_Suffix"
+return
+fi
+val=$(LC_ALL=C awk -v n="$num" 'BEGIN{
+        v = int(n + 0.5)
+        if (v < 0) v = 0
+        if (v > 100) v = 100
+        print v
+    }')
+if [[ $val -eq 0 ]];then
+color=$Font_Green
+elif [[ $val -le 10 ]];then
+color=$Font_Yellow
+else
+color=$Font_Red
+fi
+echo "$color$(printf '%4s' "$val%")$Font_Suffix"
+}
+webdelay_probe(){
+local cat="$1"
+local row="$2"
+local domain="$3"
+local ipv="$4"
+local count="$5"
+local mtr_iv="0.2"
+local mtr_to=30
+if [[ $EUID -ne 0 ]];then
+mtr_iv="1"
+mtr_to=45
+fi
+local response parsed loss avg
+response=$(timeout -s SIGKILL "$mtr_to" mtr -"$ipv" --tcp -P 443 -c "$count" -i "$mtr_iv" -f 100 -C -G 1 "$domain" 2>/dev/null)
+parsed=$(echo "$response"|awk -F',' '$3 == "OK" {print $7, $11; exit}')
+if [[ -n $parsed ]];then
+read -r loss avg <<<"$parsed"
+if [[ ! $loss =~ ^[0-9]+(\.[0-9]+)?$ ]];then
+loss="100"
+avg="-1"
+elif LC_ALL=C awk -v l="$loss" 'BEGIN{exit !(l >= 100)}';then
+loss="100"
+avg="-1"
+elif [[ ! $avg =~ ^[0-9]+(\.[0-9]+)?$ ]];then
+avg="-1"
+fi
+else
+loss="100"
+avg="-1"
+fi
+echo "$cat $row $avg $loss"
+}
+get_webdelay(){
+local ipv="$1"
+local temp_info="$Font_Cyan$Font_B${sinfo[webdelay]}$Font_Suffix"
+((ibar_step<98))&&ibar_step=98
+show_progress_bar "$temp_info" $((50-${sinfo[lwebdelay]}))&
+bar_pid="$!"&&disown "$bar_pid"
+trap "kill_progress_bar" RETURN
+wsite=()
+wdm=()
+wavg=()
+wloss=()
+wresu=()
+local -a web_targets=(
+"1|01|Google|www.google.com"
+"1|02|Bing|www.bing.com"
+"1|03|Yahoo|www.yahoo.com"
+"1|04|Microsoft|www.microsoft.com"
+"1|05|Apple|www.apple.com"
+"1|06|Zoom|zoom.us"
+"1|07|LinkedIn|www.linkedin.com"
+"1|08|Wikipedia|www.wikipedia.org"
+"1|09|Amazon|www.amazon.com"
+"1|10|PayPal|www.paypal.com"
+"2|01|YouTube|www.youtube.com"
+"2|02|Netflix|www.netflix.com"
+"2|03|Disney+|www.disneyplus.com"
+"2|04|AppleTV+|tv.apple.com"
+"2|05|Spotify|open.spotify.com"
+"2|06|Max|www.max.com"
+"2|07|DAZN|www.dazn.com"
+"2|08|PrimeVideo|atv-ext.amazon.com"
+"2|09|Paramount+|www.paramountplus.com"
+"2|10|TikTok|www.tiktok.com"
+"3|01|ChatGPT|chatgpt.com"
+"3|02|Claude|claude.ai"
+"3|03|Gemini|gemini.google.com"
+"3|04|Grok|grok.com"
+"3|05|Reddit|reddit.com"
+"3|06|Facebook|www.facebook.com"
+"3|07|Instagram|www.instagram.com"
+"3|08|WhatsApp|www.whatsapp.com"
+"3|09|Telegram|telegram.org"
+"3|10|X|x.com"
+"4|01|Cloudflare|www.cloudflare.com"
+"4|02|Fastly|www.fastly.com"
+"4|03|Akamai|www.akamai.com"
+"4|04|CloudFront|d1.awsstatic.com"
+"4|05|GitHubCDN|github.githubassets.com"
+"4|06|jsDelivr|cdn.jsdelivr.net"
+"4|07|GoogleDrive|drive.google.com"
+"4|08|iCloud|www.icloud.com"
+"4|09|Dropbox|www.dropbox.com"
+"4|10|OneDrive|onedrive.live.com")
+local max_rows=10
+[[ $ipv -eq 6 ]]&&max_rows=9
+local entry cat row name dom key
+for entry in "${web_targets[@]}";do
+IFS='|' read -r cat row name dom <<<"$entry"
+[[ $ipv -eq 6 && $row == "10" ]]&&continue
+key="$cat$row"
+wsite["$key"]="$name"
+wdm["$key"]="$dom"
+done
+local max_threads=40
+local available_memory=1024
+if [[ "$(uname)" != "Darwin" ]];then
+available_memory=$(free -m|awk '/Mem:/ {print $7}')
+[[ ! $available_memory =~ ^[0-9]+$ ]]&&available_memory=1024
+fi
+local max_threads_by_memory=$((available_memory/8))
+((max_threads_by_memory<1))&&max_threads_by_memory=1
+((max_threads_by_memory<max_threads))&&max_threads=$max_threads_by_memory
+local current_threads=0
+local tmpresult=$(for entry in "${web_targets[@]}"
+do
+IFS='|' read -r cat row name dom <<<"$entry"
+[[ $ipv -eq 6 && $row == "10" ]]&&continue
+webdelay_probe "$cat" "$row" "$dom" "$ipv" "$webdelay_test_count"&
+((current_threads++))
+if ((current_threads>=max_threads));then
+wait -n
+((current_threads--))
+fi
+done
+wait)
+local line avg_val loss_val
+while IFS= read -r line;do
+[[ -z $line ]]&&continue
+read -r cat row avg_val loss_val <<<"$line"
+[[ -z $cat || -z $row ]]&&continue
+key="$cat$row"
+wavg["$key$ipv"]="$avg_val"
+wloss["$key$ipv"]="$loss_val"
+done <<<"$tmpresult"
+local rn r c name_w
+for ((rn=1; rn<=max_rows; rn++));do
+printf -v r "%02d" "$rn"
+for c in 1 2 3 4;do
+key="$c$r"
+if [[ $c -eq 1 || $c -eq 4 ]];then
+name_w=11
+else
+name_w=10
+fi
+wresu["$key"]="$Font_Cyan$(printf "%-${name_w}s" "${wsite[$key]}")$Font_Suffix$(format_web_delay "${wavg[$key$ipv]:--1}")$(format_web_loss "${wloss[$key$ipv]:-100}")"
+done
+done
+}
+show_webdelay(){
+local ipv="$1"
+local max_rows=10
+[[ $ipv -eq 6 ]]&&max_rows=9
+echo -ne "\r${swebdelay[title]}\n"
+local rn r
+for ((rn=1; rn<=max_rows; rn++));do
+printf -v r "%02d" "$rn"
+echo -ne "\r${wresu[1$r]}||${wresu[2$r]}||${wresu[3$r]}||${wresu[4$r]}\n"
+done
+}
 show_head(){
 echo -ne "\r$(printf '%80s'|tr ' ' '*')\n"
 if [ $fullIP -eq 1 ];then
@@ -3369,12 +3577,12 @@ else
 fi
 exit 0
 fi
-[[ $mode_ping -eq 1 ]]&&mode_skip+="567"
+[[ $mode_ping -eq 1 ]]&&mode_skip+="5678"
 [[ $mode_low -eq 1 ]]&&mode_skip+="6"
-[[ $mode_route -eq 1 ]]&&mode_skip+="467"
+[[ $mode_route -eq 1 ]]&&mode_skip+="4678"
 [[ $mode_ping -eq 1 && $mode_skip == *"4"* ]]&&ERRORcode=9
 [[ $mode_route -eq 1 && $mode_skip == *"5"* ]]&&ERRORcode=9
-[[ $mode_skip == *"1"* && $mode_skip == *"2"* && $mode_skip == *"3"* && $mode_skip == *"4"* && $mode_skip == *"5"* && $mode_skip == *"6"* && $mode_skip == *"7"* ]]&&ERRORcode=9
+[[ $mode_skip == *"1"* && $mode_skip == *"2"* && $mode_skip == *"3"* && $mode_skip == *"4"* && $mode_skip == *"5"* && $mode_skip == *"6"* && $mode_skip == *"7"* && $mode_skip == *"8"* ]]&&ERRORcode=9
 [[ $IPV4check -eq 1 && $IPV6check -eq 0 && $IPV4work -eq 0 ]]&&ERRORcode=40
 [[ $IPV4check -eq 0 && $IPV6check -eq 1 && $IPV6work -eq 0 ]]&&ERRORcode=60
 CurlARG="$useNIC$usePROXY"
@@ -3613,6 +3821,34 @@ speedtest_object="{
 netdata=$(echo "$netdata"|jq --argjson speedtest_object "$speedtest_object" '.Speedtest += [$speedtest_object]')
 fi
 done
+local webdelay_objects=()
+local wmax_rows=10
+[[ $1 -eq 6 ]]&&wmax_rows=9
+local wcat_names=("" "Websites" "Streaming" "SocialAI" "ContentDelivery")
+local wrn wr wc wkey wdelay_json wloss_json
+for wc in 1 2 3 4;do
+for ((wrn=1; wrn<=wmax_rows; wrn++));do
+printf -v wr "%02d" "$wrn"
+wkey="$wc$wr"
+[[ -z ${wsite[$wkey]} ]]&&continue
+if [[ ${wavg[$wkey$1]} =~ ^[0-9]+([.][0-9]+)?$ ]];then
+wdelay_json=$(LC_ALL=C awk -v n="${wavg[$wkey$1]}" 'BEGIN{v=int(n+0.5); if(v>999) v=999; print v}')
+else
+wdelay_json="null"
+fi
+if [[ ${wloss[$wkey$1]} =~ ^[0-9]+([.][0-9]+)?$ ]];then
+wloss_json=$(LC_ALL=C awk -v n="${wloss[$wkey$1]}" 'BEGIN{v=int(n+0.5); if(v<0) v=0; if(v>100) v=100; print v}')
+else
+wloss_json="null"
+fi
+webdelay_objects+=("{\"Category\":\"${wcat_names[$wc]}\",\"Name\":\"${wsite[$wkey]}\",\"Domain\":\"${wdm[$wkey]}\",\"Delay\":$wdelay_json,\"Loss\":$wloss_json}")
+done
+done
+if [[ ${#webdelay_objects[@]} -gt 0 ]];then
+local webdelay_array
+webdelay_array=$(printf '%s\n' "${webdelay_objects[@]}"|jq -s .)
+netdata=$(echo "$netdata"|jq --argjson webdelay_array "$webdelay_array" '.SiteDelay = $webdelay_array')
+fi
 }
 check_Net(){
 IP=$1
@@ -3624,7 +3860,8 @@ netdata='{
       "Connectivity": [],
       "Delay": [],
       "Speedtest": [],
-      "Transfer": []
+      "Transfer": [],
+      "SiteDelay": []
     }'
 [[ $2 -eq 4 ]]&&hide_ipv4 $IP
 [[ $2 -eq 6 ]]&&hide_ipv6 $IP
@@ -3642,6 +3879,7 @@ getnat=()
 [[ $mode_skip != *"5"* && $mode_route -eq 1 ]]&&get_route_mode $2
 [[ $mode_skip != *"6"* && $2 -eq 4 ]]&&speedtest_test
 [[ $mode_skip != *"7"* ]]&&iperf_test $2
+[[ $mode_skip != *"8"* ]]&&get_webdelay $2
 echo -ne "$Font_LineClear" 1>&2
 if [ $2 -eq 4 ]||[[ $IPV4work -eq 0 || $IPV4check -eq 0 ]];then
 for ((i=0; i<ADLines; i++));do
@@ -3657,6 +3895,7 @@ local net_report=$(show_head
 [[ $mode_skip != *"5"* ]]&&show_route $2
 [[ $mode_skip != *"6"* && $2 -eq 4 ]]&&show_speedtest
 [[ $mode_skip != *"7"* ]]&&show_iperf
+[[ $mode_skip != *"8"* ]]&&show_webdelay $2
 show_tail)
 [[ mode_json -eq 1 || mode_output -eq 1 || mode_privacy -eq 0 ]]&&save_json $2
 [[ mode_privacy -eq 0 ]]&&report_link=$(curl -$2 -s -X POST https://upload.check.place -d "type=net" --data-urlencode "json=$netdata" --data-urlencode "content=$net_report")
