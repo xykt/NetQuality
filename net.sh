@@ -760,30 +760,95 @@ local svg_content=""
 if [[ -n $src_path ]];then
 svg_content=$(curl $CurlARG -$1 --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://bgp.tools$src_path?$uuid$extra_string")
 fi
-if [[ -z $src_path || $svg_content != *"<svg"* || $svg_content != *'class="node"'* || $svg_content != *'font-weight="bold"'* ]];then
+if [[ -z $src_path || $svg_content != *"<svg"* || $svg_content != *'class="node"'* || $svg_content != *'font-weight="bold"'* || $svg_content == *"Not_Visible"* ]];then
 svg_content=""
 local -a fallback_prefixes=()
+local -A seen_fp=()
 local raw_prefix=""
 if [[ -n ${bgp[prefix]} ]];then
 raw_prefix="${bgp[prefix]%%,*}"
 raw_prefix="${raw_prefix//[[:space:]]/}"
-[[ $raw_prefix == */* ]]&&fallback_prefixes+=("$raw_prefix")
-elif [[ -n ${bgp[ip0]} && -n ${bgp[prefixnum]} ]];then
-fallback_prefixes+=("${bgp[ip0]}/${bgp[prefixnum]}")
-elif [[ -n $cidr && $cidr == */* ]];then
-fallback_prefixes+=("$cidr")
+raw_prefix="${raw_prefix,,}"
+if [[ $raw_prefix == */* ]];then
+fallback_prefixes+=("$raw_prefix")
+seen_fp["$raw_prefix"]=1
 fi
-if [[ $1 -eq 4 && -n $IP ]];then
-local v4_24="${IP%.*}.0/24"
-if [[ ${fallback_prefixes[0]} != "$v4_24" ]];then
-fallback_prefixes+=("$v4_24")
+elif [[ -n ${bgp[ip0]} && -n ${bgp[prefixnum]} ]];then
+raw_prefix="${bgp[ip0],,}/${bgp[prefixnum]}"
+fallback_prefixes+=("$raw_prefix")
+seen_fp["$raw_prefix"]=1
+elif [[ -n $cidr && $cidr == */* ]];then
+raw_prefix="${cidr,,}"
+fallback_prefixes+=("$raw_prefix")
+seen_fp["$raw_prefix"]=1
+fi
+local scan_ip="${IP:-${raw_prefix%%/*}}"
+local plen keep mask cand
+if [[ $1 -eq 4 && $scan_ip =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]];then
+local o1=$((10#${BASH_REMATCH[1]}))
+local o2=$((10#${BASH_REMATCH[2]}))
+local o3=$((10#${BASH_REMATCH[3]}))
+local c_masked
+for ((plen=24; plen>=16; plen--));do
+keep=$((plen-16))
+mask=$(((255<<(8-keep))&255))
+c_masked=$((o3&mask))
+cand="$o1.$o2.$c_masked.0/$plen"
+if [[ -z ${seen_fp[$cand]} ]];then
+fallback_prefixes+=("$cand")
+seen_fp["$cand"]=1
+fi
+done
+elif [[ $1 -eq 6 && -n $scan_ip ]];then
+local ip6_lower="${scan_ip,,}"
+local left_part right_part z zeros
+local -a left_arr=() right_arr=() full_arr=()
+if [[ $ip6_lower == *"::"* ]];then
+left_part="${ip6_lower%%::*}"
+right_part="${ip6_lower#*::}"
+[[ -n $left_part ]]&&IFS=':' read -r -a left_arr <<<"$left_part"
+[[ -n $right_part ]]&&IFS=':' read -r -a right_arr <<<"$right_part"
+zeros=$((8-${#left_arr[@]}-${#right_arr[@]}))
+for z in "${left_arr[@]}";do full_arr+=("$z");done
+for ((z=0; z<zeros; z++));do full_arr+=("0");done
+for z in "${right_arr[@]}";do full_arr+=("$z");done
+else
+IFS=':' read -r -a full_arr <<<"$ip6_lower"
+fi
+if [[ ${#full_arr[@]} -ge 3 && ${full_arr[0]} =~ ^[0-9a-f]{1,4}$ && ${full_arr[1]} =~ ^[0-9a-f]{1,4}$ && ${full_arr[2]} =~ ^[0-9a-f]{1,4}$ ]];then
+local h0=$((16#${full_arr[0]}))
+local h1=$((16#${full_arr[1]}))
+local h2=$((16#${full_arr[2]}))
+local h2_masked
+for ((plen=48; plen>=32; plen--));do
+keep=$((plen-32))
+mask=$(((65535<<(16-keep))&65535))
+h2_masked=$((h2&mask))
+if ((h2_masked!=0));then
+cand=$(printf '%x:%x:%x::/%d' "$h0" "$h1" "$h2_masked" "$plen")
+elif ((h1!=0));then
+cand=$(printf '%x:%x::/%d' "$h0" "$h1" "$plen")
+else
+cand=$(printf '%x::/%d' "$h0" "$plen")
+fi
+if [[ -z ${seen_fp[$cand]} ]];then
+fallback_prefixes+=("$cand")
+seen_fp["$cand"]=1
+fi
+done
 fi
 fi
 local fp rt_prefix try_svg
+local req_sent=0
+[[ -n $src_path ]]&&req_sent=1
 for fp in "${fallback_prefixes[@]}";do
+if ((req_sent>0));then
+sleep 0.5 2>/dev/null||sleep 1
+fi
+req_sent=1
 rt_prefix="${fp/\//_}"
 try_svg=$(curl $CurlARG -$1 --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://bgp.tools/pathimg/rt-$rt_prefix?$uuid$extra_string")
-if [[ $try_svg == *"<svg"* && $try_svg == *'class="node"'* && $try_svg == *'font-weight="bold"'* ]];then
+if [[ $try_svg == *"<svg"* && $try_svg == *'class="node"'* && $try_svg == *'font-weight="bold"'* && $try_svg != *"Not_Visible"* ]];then
 svg_content="$try_svg"
 break
 fi
