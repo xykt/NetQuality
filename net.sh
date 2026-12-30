@@ -9,7 +9,7 @@
 # strictly preserve all latest sponsor ANSI displays (content, styling, timing,
 # and dimensions) verbatim, and display the Original Project URL in all reports.
 # ==============================================================================
-script_version="v2026-12-29"
+script_version="v2026-12-31"
 check_bash(){
 local current_bash_version=$(bash --version|head -n 1|awk '{for(i=1;i<=NF;i++) if ($i ~ /^[0-9]+\.[0-9]+(\.[0-9]+)?/) print $i}')
 local major_version=$(echo "$current_bash_version"|cut -d'.' -f1)
@@ -134,6 +134,7 @@ declare useNIC=""
 declare usePROXY=""
 declare CurlARG=""
 declare UA_Browser
+declare -a CurlHeaders
 declare rawgithub
 declare ISO3166
 declare display_max_len=80
@@ -387,7 +388,7 @@ stail[link]="$Font_I报告链接：$Font_U"
 esac
 }
 countRunTimes(){
-local RunTimes=$(curl $CurlARG -s --max-time 10 "https://hits.xykt.de/net?action=hit" 2>&1)
+local RunTimes=$(curl $CurlARG -$1 -s --max-time 10 "https://hits.xykt.de/net?action=hit" 2>&1)
 stail[today]=$(echo "$RunTimes"|jq '.daily')
 stail[total]=$(echo "$RunTimes"|jq '.total')
 }
@@ -575,6 +576,21 @@ Firefox)local versions=(${browsers[Firefox]})
 local version=${versions[RANDOM%${#versions[@]}]}
 UA_Browser="Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:$version) Gecko/20100101 Firefox/$version"
 esac
+CurlHeaders=(
+-H 'accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7'
+-H 'accept-language: zh-CN,zh;q=0.9,zh-TW;q=0.8'
+-H 'cache-control: max-age=0'
+-H 'dnt: 1'
+-H 'priority: u=0, i'
+-H 'sec-ch-ua: "Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"'
+-H 'sec-ch-ua-mobile: ?0'
+-H 'sec-ch-ua-platform: "Windows"'
+-H 'sec-fetch-dest: document'
+-H 'sec-fetch-mode: navigate'
+-H 'sec-fetch-site: none'
+-H 'sec-fetch-user: ?1'
+-H 'upgrade-insecure-requests: 1'
+-H 'user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36')
 }
 check_connectivity(){
 local url="https://www.google.com/generate_204"
@@ -827,7 +843,7 @@ local uuid=$(generate_uuidv4)
 local extra_string="&loggedin"
 local svg_content=""
 if [[ -n $src_path ]];then
-svg_content=$(curl $CurlARG -$1 --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://bgp.tools$src_path?$uuid$extra_string")
+svg_content=$(curl $CurlARG -$1 "${CurlHeaders[@]}" --max-time 10 -Ls --url "https://bgp.tools$src_path?$uuid$extra_string")
 fi
 if [[ -z $src_path || $svg_content != *"<svg"* || $svg_content != *'class="node"'* || $svg_content != *'font-weight="bold"'* || $svg_content == *"Not_Visible"* ]];then
 svg_content=""
@@ -916,7 +932,7 @@ sleep 0.5 2>/dev/null||sleep 1
 fi
 req_sent=1
 rt_prefix="${fp/\//_}"
-try_svg=$(curl $CurlARG -$1 --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://bgp.tools/pathimg/rt-$rt_prefix?$uuid$extra_string")
+try_svg=$(curl $CurlARG -$1 "${CurlHeaders[@]}" --max-time 10 -Ls --url "https://bgp.tools/pathimg/rt-$rt_prefix?$uuid$extra_string")
 if [[ $try_svg == *"<svg"* && $try_svg == *'class="node"'* && $try_svg == *'font-weight="bold"'* && $try_svg != *"Not_Visible"* ]];then
 svg_content="$try_svg"
 break
@@ -1000,7 +1016,7 @@ done
 done
 }
 calc_ix(){
-local RESULT=$(curl $CurlARG -$1 --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://bgp.tools/ixp-rs-route/${bgp[prefix]}")
+local RESULT=$(curl $CurlARG -$1 "${CurlHeaders[@]}" --max-time 10 -Ls --url "https://bgp.tools/ixp-rs-route/${bgp[prefix]}")
 local ROWS=$(echo "$RESULT"|sed -n '/<table id="upstreamTable"/,/<\/table>/p'|grep "<tr>"|wc -l)
 conn[ix]=$((ROWS-1))
 }
@@ -1108,10 +1124,10 @@ corg=()
 ctarget=()
 ctier1=()
 cupstream=()
-local RESPONSE=$(curl $CurlARG -$1 --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://bgp.tools/prefix/$IP")
+local RESPONSE=$(curl $CurlARG -$1 "${CurlHeaders[@]}" --max-time 10 -Ls --url "https://bgp.tools/prefix/$IP")
 if [[ $RESPONSE == *"Overlapping Prefixes Detected"* ]];then
 bgp[prefix]=$(echo "$RESPONSE"|grep -o 'href="/prefix/[^"]*'|head -1|cut -d'/' -f3-)
-RESPONSE=$(curl $CurlARG -$1 --user-agent "NetQuality Script by xykt@GitHub" --max-time 10 -Ls "https://bgp.tools/prefix/${bgp[prefix]}")
+RESPONSE=$(curl $CurlARG -$1 "${CurlHeaders[@]}" --max-time 10 -Ls --url "https://bgp.tools/prefix/${bgp[prefix]}")
 fi
 bgp[prefix]=$(echo "$RESPONSE"|sed -n 's/.*<p id="network-name" class="heading-xlarge">\([^<]*\)<\/p>.*/\1/p')
 if [[ ${bgp[prefix]} == */* ]];then
@@ -1417,11 +1433,11 @@ local convert_output
 local cidr="${IP%.*}.0/24"
 if [[ ${bgp[prefixnum]} != "24" ]];then
 bgp[neighbortotal]="256"
-convert_output=$(curl -s -m 10 --user-agent "NetQuality Script by xykt@GitHub" "https://bgp.tools/pfximg/$cidr"|convert png:- txt:- 2>/dev/null)
+convert_output=$(curl $CurlARG -s -m 10 "${CurlHeaders[@]}" -L --url "https://bgp.tools/pfximg/$cidr"|convert png:- txt:- 2>/dev/null)
 [[ -n $convert_output ]]&&bgp[neighboractive]=$(grep -E -c "#0003FF|#4041BE" <<<"$convert_output")
 fi
 bgp[iptotal]="$((2**(32-${bgp[prefixnum]})))"
-convert_output=$(curl -s -m 10 --user-agent "NetQuality Script by xykt@GitHub" "https://bgp.tools/pfximg/${bgp[prefix]}"|convert png:- txt:- 2>/dev/null)
+convert_output=$(curl $CurlARG -s -m 10 "${CurlHeaders[@]}" -L --url "https://bgp.tools/pfximg/${bgp[prefix]}"|convert png:- txt:- 2>/dev/null)
 [[ -n $convert_output ]]&&bgp[ipactive]=$(grep -E -c "#0003FF|#4041BE" <<<"$convert_output")
 }
 generate_uuidv4(){
@@ -3865,7 +3881,7 @@ netdata='{
     }'
 [[ $2 -eq 4 ]]&&hide_ipv4 $IP
 [[ $2 -eq 6 ]]&&hide_ipv6 $IP
-countRunTimes
+countRunTimes $2
 [[ $mode_skip != *"1"* || $mode_skip != *"3"* ]]&&db_bgptools $2
 [[ $mode_skip != *"1"* ]]&&db_henet $2
 [[ $mode_skip != *"1"* ]]&&db_bgp_fallback $2
