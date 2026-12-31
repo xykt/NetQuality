@@ -272,7 +272,7 @@ sroute[sh]="SH "
 sroute[gz]="GZ "
 sroute[tcp]="TCP:  "
 sroute[udp]="UDP:  "
-sspeedtest[title]="6. CN Speed   $Font_I${Font_U}Snd$Font_Suffix ${Font_I}Delay ${Font_U}Recv$Font_Suffix ${Font_I}Delay Retr$Font_Suffix||Unit ${Font_U}Mbps$Font_Suffix$Font_I ms  ${Font_U}Snd$Font_Suffix ${Font_I}Delay ${Font_U}Recv$Font_Suffix ${Font_I}Delay Retr$Font_Suffix"
+sspeedtest[title]="6. CN Speed   $Font_I${Font_U}Snd$Font_Suffix ${Font_I}Delay Retr ${Font_U}Recv$Font_Suffix ${Font_I}Delay$Font_Suffix||Unit ${Font_U}Mbps$Font_Suffix$Font_I ms  ${Font_U}Snd$Font_Suffix ${Font_I}Delay Retr ${Font_U}Recv$Font_Suffix ${Font_I}Delay$Font_Suffix"
 siperf[title]="7. Global Network   $Font_I${Font_U}Send$Font_Suffix ${Font_I}Retr ${Font_U}Recv$Font_Suffix ${Font_I}Retr$Font_Suffix||Unit: ms ${Font_U}Mbps$Font_Suffix$Font_I Delay ${Font_U}Send$Font_Suffix ${Font_I}Retr ${Font_U}Recv$Font_Suffix ${Font_I}Retr$Font_Suffix"
 siperf[send]=" Send"
 siperf[recv]=" Receive"
@@ -374,7 +374,7 @@ sroute[sh]="上海"
 sroute[gz]="广州"
 sroute[tcp]="TCP："
 sroute[udp]="UDP："
-sspeedtest[title]="六、国内测速  $Font_I$Font_U回程$Font_Suffix $Font_I延迟  $Font_U去程$Font_Suffix $Font_I延迟 重传$Font_Suffix||单位：${Font_U}Mbps$Font_Suffix$Font_I ms $Font_U回程$Font_Suffix $Font_I延迟  $Font_U去程$Font_Suffix $Font_I延迟 重传$Font_Suffix"
+sspeedtest[title]="六、国内测速  $Font_I$Font_U回程$Font_Suffix $Font_I延迟 重传  $Font_U去程$Font_Suffix $Font_I延迟$Font_Suffix||单位：${Font_U}Mbps$Font_Suffix$Font_I ms $Font_U回程$Font_Suffix $Font_I延迟 重传  $Font_U去程$Font_Suffix $Font_I延迟$Font_Suffix"
 siperf[title]="七、国际互连   $Font_I延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix||单位：ms ${Font_U}Mbps$Font_Suffix$Font_I  延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix"
 siperf[send]="之发送"
 siperf[recv]="之接收"
@@ -3086,7 +3086,7 @@ sresu["$code"]="$Font_Cyan$label$(printf '%*s' "$pad_len" '')$Font_Suffix"
 else
 sresu["$code"]="$Font_Cyan$label$Font_Suffix"
 fi
-sresu["$code"]+="$(format_cn_speed "${sout[${code}1]}")$(convert_delay "${sout[${code}2]}" "${sout[${code}1]}")$(format_cn_speed "${sout[${code}3]}")$(convert_delay "${sout[${code}4]}" "${sout[${code}3]}")$(format_cn_retr "${sout[${code}5]}")"
+sresu["$code"]+="$(format_cn_speed "${sout[${code}1]}")$(convert_delay "${sout[${code}2]}" "${sout[${code}1]}")$(format_cn_retr "${sout[${code}5]}")$(format_cn_speed "${sout[${code}3]}")$(convert_delay "${sout[${code}4]}" "${sout[${code}3]}")"
 done
 }
 show_speedtest(){
