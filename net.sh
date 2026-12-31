@@ -9,7 +9,7 @@
 # strictly preserve all latest sponsor ANSI displays (content, styling, timing,
 # and dimensions) verbatim, and display the Original Project URL in all reports.
 # ==============================================================================
-script_version="v2026-12-31"
+script_version="v2027-01-01"
 check_bash(){
 local current_bash_version=$(bash --version|head -n 1|awk '{for(i=1;i<=NF;i++) if ($i ~ /^[0-9]+\.[0-9]+(\.[0-9]+)?/) print $i}')
 local major_version=$(echo "$current_bash_version"|cut -d'.' -f1)
