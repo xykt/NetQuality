@@ -122,10 +122,15 @@ declare -A slocal
 declare -A sconn
 declare -A sdelay
 declare -A sroute
+declare -A sinbound
 declare -A siperf
 declare -A sspeedtest
 declare -A swebdelay
 declare -A stail
+declare cache_code=""
+declare inbound_err=""
+declare -a inbound_lines=()
+declare -a inbound_json_items=()
 declare ibar=0
 declare bar_pid
 declare ibar_step=0
@@ -178,7 +183,7 @@ shelp_lines=(
 "            -M                             Run with Interactive Interface             交互界面方式运行"
 "            -P                             Ping mode                                  三网延迟模式"
 "            -R [Province]                  Route mode [Specify Province]              三网完整路由模式[可选指定省份]"
-"            -S 12345678                    Skip sections by number                    跳过相应章节")
+"            -S 123456789                   Skip sections by number                    跳过相应章节")
 shelp=$(printf "%s\n" "${shelp_lines[@]}")
 set_language(){
 case "$YY" in
@@ -207,6 +212,8 @@ sinfo[route]="Checking Route to China Mainland"
 sinfo[lroute]=32
 sinfo[moderoute]="Checking Route details to Specified Province"
 sinfo[lmoderoute]=44
+sinfo[inbound]="Checking CN Inbound ICMP Delay & Route"
+sinfo[linbound]=38
 sinfo[speedtest]="Checking Speedtest of China "
 sinfo[lspeedtest]=28
 sinfo[iperf]="Checking Global Transfer of "
@@ -278,11 +285,18 @@ sroute[esh]="SH  "
 sroute[egz]="GZ  "
 sroute[tcp]="TCP:  "
 sroute[udp]="UDP:  "
-sspeedtest[title]="6. CN Speed   $Font_I${Font_U}Snd$Font_Suffix ${Font_I}Delay Retr ${Font_U}Recv$Font_Suffix ${Font_I}Delay$Font_Suffix||Unit ${Font_U}Mbps$Font_Suffix$Font_I ms  ${Font_U}Snd$Font_Suffix ${Font_I}Delay Retr ${Font_U}Recv$Font_Suffix ${Font_I}Delay$Font_Suffix"
-siperf[title]="7. Global Network   $Font_I${Font_U}Send$Font_Suffix ${Font_I}Retr ${Font_U}Recv$Font_Suffix ${Font_I}Retr$Font_Suffix||Unit: ms ${Font_U}Mbps$Font_Suffix$Font_I Delay ${Font_U}Send$Font_Suffix ${Font_I}Retr ${Font_U}Recv$Font_Suffix ${Font_I}Retr$Font_Suffix"
+sinbound[title]="6. CN Inbound ICMP Delay & Route (${Font_I}Region, Avg ms, Loss$Font_Suffix)"
+sinbound[CT]="$Font_Cyan${Font_B}CT ICMP $Font_Suffix"
+sinbound[CU]="$Font_Cyan${Font_B}CU ICMP $Font_Suffix"
+sinbound[CM]="$Font_Cyan${Font_B}CM ICMP $Font_Suffix"
+sinbound[CE]="$Font_Cyan${Font_B}CE ICMP $Font_Suffix"
+sinbound[DC]="$Font_Cyan${Font_B}DC ICMP $Font_Suffix"
+sinbound[nodata]="${Font_Yellow}No inbound data available$Font_Suffix"
+sspeedtest[title]="7. CN Speed   $Font_I${Font_U}Snd$Font_Suffix ${Font_I}Delay Retr ${Font_U}Recv$Font_Suffix ${Font_I}Delay$Font_Suffix||Unit ${Font_U}Mbps$Font_Suffix$Font_I ms  ${Font_U}Snd$Font_Suffix ${Font_I}Delay Retr ${Font_U}Recv$Font_Suffix ${Font_I}Delay$Font_Suffix"
+siperf[title]="8. Global Network   $Font_I${Font_U}Send$Font_Suffix ${Font_I}Retr ${Font_U}Recv$Font_Suffix ${Font_I}Retr$Font_Suffix||Unit: ms ${Font_U}Mbps$Font_Suffix$Font_I Delay ${Font_U}Send$Font_Suffix ${Font_I}Retr ${Font_U}Recv$Font_Suffix ${Font_I}Retr$Font_Suffix"
 siperf[send]=" Send"
 siperf[recv]=" Receive"
-swebdelay[title]="8. Site Delay    ${Font_I}ms$Font_Suffix||Stream  ${Font_I}Delay Loss$Font_Suffix||SNS/AI  ${Font_I}Delay Loss$Font_Suffix||CDN/DL   ${Font_I}Delay Loss$Font_Suffix"
+swebdelay[title]="9. Site Delay    ${Font_I}ms$Font_Suffix||Stream  ${Font_I}Delay Loss$Font_Suffix||SNS/AI  ${Font_I}Delay Loss$Font_Suffix||CDN/DL   ${Font_I}Delay Loss$Font_Suffix"
 stail[stoday]="Network Checks Today: "
 stail[stotal]="; Total: "
 stail[thanks]=". Thanks for running xy scripts!"
@@ -313,6 +327,8 @@ sinfo[route]="正在检测大陆四网回程线路"
 sinfo[lroute]=24
 sinfo[moderoute]="正在检测TCP回程详细路由"
 sinfo[lmoderoute]=23
+sinfo[inbound]="正在检测大陆四网去程ICMP延迟及线路"
+sinfo[linbound]=34
 sinfo[speedtest]="正在检测大陆三网测速之"
 sinfo[lspeedtest]=22
 sinfo[iperf]="正在检测国际互连："
@@ -384,11 +400,18 @@ sroute[esh]="上海"
 sroute[egz]="广州"
 sroute[tcp]="TCP："
 sroute[udp]="UDP："
-sspeedtest[title]="六、国内测速  $Font_I$Font_U回程$Font_Suffix $Font_I延迟 重传  $Font_U去程$Font_Suffix $Font_I延迟$Font_Suffix||单位：${Font_U}Mbps$Font_Suffix$Font_I ms $Font_U回程$Font_Suffix $Font_I延迟 重传  $Font_U去程$Font_Suffix $Font_I延迟$Font_Suffix"
-siperf[title]="七、国际互连   $Font_I延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix||单位：ms ${Font_U}Mbps$Font_Suffix$Font_I  延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix"
+sinbound[title]="六、四网去程ICMP延迟及线路（$Font_I依次为地区、平均延迟、丢包数量$Font_Suffix）"
+sinbound[CT]="$Font_Cyan$Font_B电信去程$Font_Suffix"
+sinbound[CU]="$Font_Cyan$Font_B联通去程$Font_Suffix"
+sinbound[CM]="$Font_Cyan$Font_B移动去程$Font_Suffix"
+sinbound[CE]="$Font_Cyan$Font_B教育去程$Font_Suffix"
+sinbound[DC]="$Font_Cyan$Font_B机房去程$Font_Suffix"
+sinbound[nodata]="$Font_Yellow暂无去程数据（接口暂不可用）$Font_Suffix"
+sspeedtest[title]="七、国内测速  $Font_I$Font_U回程$Font_Suffix $Font_I延迟 重传  $Font_U去程$Font_Suffix $Font_I延迟$Font_Suffix||单位：${Font_U}Mbps$Font_Suffix$Font_I ms $Font_U回程$Font_Suffix $Font_I延迟 重传  $Font_U去程$Font_Suffix $Font_I延迟$Font_Suffix"
+siperf[title]="八、国际互连   $Font_I延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix||单位：ms ${Font_U}Mbps$Font_Suffix$Font_I  延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix"
 siperf[send]="之发送"
 siperf[recv]="之接收"
-swebdelay[title]="八、主流网站延迟 ${Font_I}ms$Font_Suffix||流媒体   $Font_I延迟 丢包$Font_Suffix||社交/AI  $Font_I延迟 丢包$Font_Suffix||内容分发  $Font_I延迟 丢包$Font_Suffix"
+swebdelay[title]="九、主流网站延迟 ${Font_I}ms$Font_Suffix||流媒体   $Font_I延迟 丢包$Font_Suffix||社交/AI  $Font_I延迟 丢包$Font_Suffix||内容分发  $Font_I延迟 丢包$Font_Suffix"
 stail[stoday]="今日网络检测量："
 stail[stotal]="；总检测量："
 stail[thanks]="。感谢使用xy系列脚本！"
@@ -401,6 +424,10 @@ countRunTimes(){
 local RunTimes=$(curl $CurlARG -$1 -s --max-time 10 "https://hits.xykt.de/net?action=hit" 2>&1)
 stail[today]=$(echo "$RunTimes"|jq '.daily')
 stail[total]=$(echo "$RunTimes"|jq '.total')
+}
+checkcache(){
+cache_code=""
+cache_code=$(curl $CurlARG -"$1" -sS --connect-timeout 8 --max-time 15 -o /dev/null -w '%{http_code}' "https://netquality-api-by-xycs-1-license.xykt.de/?ip=$IP&action=checkcache" 2>/dev/null)
 }
 show_progress_bar(){
 show_progress_bar_ "$@" 1>&2
@@ -2593,6 +2620,245 @@ if [[ -n ${rmww[$ii]} ]];then
 fi
 done
 }
+map_inbound_line(){
+case "$1" in
+ct_cn2_gia)echo "CN2GIA";;
+ct_cn2_gt)echo "CN2GT";;
+ct_cn2)echo "CN2";;
+ct_chinanet_163)echo "163";;
+cu_169)echo "4837";;
+cu_9929_cuii)echo "9929";;
+cm_cmin2)echo "CMIN2";;
+cm_cmi)echo "CMI";;
+cm_cmnet)echo "CMNET";;
+cernet)echo "CERNET";;
+bgp_multi_line)echo "BGP";;
+ordinary)echo "OTHER";;
+*)echo "NoData"
+esac
+}
+format_inbound_cell(){
+local pid="$1"
+local delay_int="$2"
+local loss_int="$3"
+local plabel delay_str delay_col loss_str loss_col
+if [[ $YY == "cn" ]];then
+plabel="${pshort[$pid]}"
+else
+plabel="${pcode[$pid]}"
+fi
+if [[ $delay_int =~ ^[0-9]+$ ]];then
+local dval="$delay_int"
+((dval>999))&&dval=999
+printf -v delay_str "%3s" "$dval"
+if ((dval<=150));then
+delay_col="$Font_Green"
+elif ((dval<=240));then
+delay_col="$Font_Yellow"
+else
+delay_col="$Font_Red"
+fi
+else
+delay_str="  -"
+delay_col="$Font_Red"
+fi
+if [[ $loss_int =~ ^[0-9]+$ ]];then
+local lval="$loss_int"
+((lval>9))&&lval=9
+loss_str="$lval"
+if ((lval==0));then
+loss_col="$Font_Green"
+else
+loss_col="$Font_Red"
+fi
+else
+loss_str="-"
+loss_col="$Font_Red"
+fi
+printf '%s%s%s %s%s%s %s%s%s' \
+"$Font_Cyan" "$plabel" "$Font_Suffix" \
+"$delay_col" "$delay_str" "$Font_Suffix" \
+"$loss_col" "$loss_str" "$Font_Suffix"
+}
+get_inbound(){
+local ipv="$1"
+inbound_err=""
+inbound_lines=()
+inbound_json_items=()
+if [[ $cache_code == "403" ]];then
+inbound_err="err_403"
+return 0
+fi
+[[ $cache_code != "200" && $cache_code != "202" ]]&&return 0
+ibar_step=30
+local temp_info="$Font_Cyan$Font_B${sinfo[inbound]}$Font_Suffix"
+show_progress_bar "$temp_info" $((50-${sinfo[linbound]}))&
+bar_pid="$!"&&disown "$bar_pid"
+trap "kill_progress_bar" RETURN
+local api_url="https://netquality-api-by-xycs-1-license.xykt.de/?ip=$IP&action=test"
+local latest_json="" resp code body st attempt
+local max_polls=10
+local poll_interval=10
+for ((attempt=1; attempt<=max_polls; attempt++));do
+resp=$(curl $CurlARG -"$ipv" -sS --connect-timeout 8 --max-time 25 -w '\n%{http_code}' "$api_url" 2>/dev/null)
+code="${resp##*$'\n'}"
+body="${resp%$'\n'*}"
+if [[ $code == "200" && -n $body ]];then
+st=$(echo "$body"|jq -r '.status // empty' 2>/dev/null)
+if [[ $st == "ok" ]];then
+latest_json="$body"
+break
+elif [[ $st == "error" ]];then
+break
+fi
+elif [[ $code == "403" ]];then
+inbound_err="err_403"
+latest_json=""
+break
+elif [[ $code == "400" || $code == "404" || $code == "410" ]];then
+inbound_err="err_$code"
+break
+fi
+((attempt<max_polls))&&sleep "$poll_interval"
+done
+[[ -z $latest_json ]]&&return 0
+local -A prov_name_to_id=()
+local p
+for p in "${!pname[@]}";do
+prov_name_to_id["${pname[$p]}"]="$p"
+done
+local -A best_score=()
+local -A best_node=()
+local parsed_rows
+parsed_rows=$(echo "$latest_json"|jq -r '
+        .results[]? |
+        select(.location.province? != null and .location.province != "" and .icmp != null) |
+        {
+            prov: ((.location.province | tostring) | gsub("[|\t\r\n]"; " ")),
+            carrier: (((.source_network.carrier // "") | tostring) | gsub("[|\t\r\n]"; " ")),
+            profile: (((.source_network.source_line_profile // "unknown") | tostring) | gsub("[|\t\r\n]"; " ")),
+            status: (((.status // "") | tostring) | gsub("[|\t\r\n]"; " ")),
+            avg_ms: (if (.icmp.avg_ms != null) then (.icmp.avg_ms | tonumber) else null end),
+            loss: (
+                if (.icmp.sent != null and .icmp.received != null) then (([0, (.icmp.sent - .icmp.received)] | max) | floor)
+                elif .icmp.failed_samples != null then (.icmp.failed_samples | floor)
+                elif (.icmp.requested != null and .icmp.rtt_samples != null) then (([0, (.icmp.requested - .icmp.rtt_samples)] | max) | floor)
+                elif (.icmp.loss_percent != null and .icmp.requested != null) then (((.icmp.requested * .icmp.loss_percent / 100) + 0.5) | floor)
+                else -1
+                end
+            )
+        } |
+        select(.avg_ms != null or .loss >= 0) |
+        [
+            .prov,
+            .carrier,
+            .profile,
+            .status,
+            (if .avg_ms == null then "-1" else (((.avg_ms + 0.5) | floor) | tostring) end),
+            (.loss | tostring)
+        ] | join("|")
+    ' 2>/dev/null)
+local line prov carrier profile status d_int l_int norm_prov pid grp gkey
+local has_avg eff_loss inv_loss known_prof is_comp inv_delay score
+while IFS='|' read -r prov carrier profile status d_int l_int;do
+[[ -z $prov ]]&&continue
+norm_prov="${prov//特别行政区/}"
+norm_prov="${norm_prov//维吾尔自治区/}"
+norm_prov="${norm_prov//壮族自治区/}"
+norm_prov="${norm_prov//回族自治区/}"
+norm_prov="${norm_prov//自治区/}"
+norm_prov="${norm_prov//省/}"
+norm_prov="${norm_prov//市/}"
+pid="${prov_name_to_id[$norm_prov]}"
+[[ -z $pid ]]&&continue
+case "$carrier" in
+中国电信)grp="CT";;
+中国联通)grp="CU";;
+中国移动)grp="CM";;
+教育网)grp="CE";;
+*)case "$profile" in
+ct_*)grp="CT";;
+cu_*)grp="CU";;
+cm_*)grp="CM";;
+cernet)grp="CE";;
+*)grp="DC"
+esac
+esac
+if [[ $d_int =~ ^[0-9]+$ ]];then
+((d_int>999))&&d_int=999
+has_avg=1
+inv_delay=$((1000-d_int))
+else
+d_int=-1
+has_avg=0
+inv_delay=0
+fi
+if [[ $l_int =~ ^[0-9]+$ ]];then
+((l_int>9))&&l_int=9
+eff_loss="$l_int"
+else
+l_int=-1
+eff_loss=10
+fi
+inv_loss=$((10-eff_loss))
+known_prof=0
+[[ -n $profile && $profile != "unknown" ]]&&known_prof=1
+is_comp=0
+[[ $status == "completed" ]]&&is_comp=1
+score=$((has_avg*10000000+inv_loss*100000+known_prof*10000+is_comp*2000+inv_delay))
+gkey="${grp}_$pid"
+if [[ -z ${best_score[$gkey]} ]]||((score>best_score[$gkey]));then
+best_score["$gkey"]="$score"
+best_node["$gkey"]="$profile|$status|$d_int|$l_int"
+fi
+done <<<"$parsed_rows"
+local -a prov_order=(11 31 44)
+for p in $(printf '%s\n' "${!pcode[@]}"|sort -n);do
+[[ $p == "11" || $p == "31" || $p == "44" ]]&&continue
+prov_order+=("$p")
+done
+local -a grp_codes=("CT" "CU" "CM" "CE" "DC")
+local rec prof st di li line_txt d_json l_json
+for grp in "${grp_codes[@]}";do
+local -a cells=()
+for p in "${prov_order[@]}";do
+rec="${best_node[${grp}_$p]}"
+[[ -z $rec ]]&&continue
+IFS='|' read -r prof st di li <<<"$rec"
+cells+=("$(format_inbound_cell "$p" "$di" "$li")")
+line_txt=$(map_inbound_line "$prof")
+[[ $di =~ ^[0-9]+$ ]]&&d_json="$di"||d_json="null"
+[[ $li =~ ^[0-9]+$ ]]&&l_json="$li"||l_json="null"
+inbound_json_items+=("{\"Group\":\"$grp\",\"Code\":\"${pcode[$p]}\",\"Name\":\"${pshort[$p]}\",\"LineProfile\":\"$prof\",\"Line\":\"$line_txt\",\"Delay\":$d_json,\"Loss\":$l_json,\"Status\":\"$st\"}")
+done
+[[ ${#cells[@]} -eq 0 ]]&&continue
+local -a all_slots=("${sinbound[$grp]}" "${cells[@]}")
+local rem=$((${#all_slots[@]}%9))
+if ((rem!=0));then
+local need=$((9-rem))
+local k
+for ((k=0; k<need; k++));do
+all_slots+=("        ")
+done
+fi
+local idx
+for ((idx=0; idx<${#all_slots[@]}; idx+=9));do
+inbound_lines+=("${all_slots[$idx]}|${all_slots[$((idx+1))]}|${all_slots[$((idx+2))]}|${all_slots[$((idx+3))]}|${all_slots[$((idx+4))]}|${all_slots[$((idx+5))]}|${all_slots[$((idx+6))]}|${all_slots[$((idx+7))]}|${all_slots[$((idx+8))]}")
+done
+done
+}
+show_inbound(){
+[[ $inbound_err == "err_403" ]]&&return 0
+echo -ne "\r${sinbound[title]}\n"
+if [[ ${#inbound_lines[@]} -gt 0 ]];then
+local ln
+for ln in "${inbound_lines[@]}";do
+echo -ne "\r$ln\n"
+done
+else
+echo -ne "\r${sinbound[nodata]}\n"
+fi
+}
 parse_iperf3_result(){
 local server=$1
 local portl=$2
@@ -3714,12 +3980,12 @@ else
 fi
 exit 0
 fi
-[[ $mode_ping -eq 1 ]]&&mode_skip+="5678"
-[[ $mode_low -eq 1 ]]&&mode_skip+="6"
-[[ $mode_route -eq 1 ]]&&mode_skip+="4678"
+[[ $mode_ping -eq 1 ]]&&mode_skip+="56789"
+[[ $mode_low -eq 1 ]]&&mode_skip+="7"
+[[ $mode_route -eq 1 ]]&&mode_skip+="46789"
 [[ $mode_ping -eq 1 && $mode_skip == *"4"* ]]&&ERRORcode=9
 [[ $mode_route -eq 1 && $mode_skip == *"5"* ]]&&ERRORcode=9
-[[ $mode_skip == *"1"* && $mode_skip == *"2"* && $mode_skip == *"3"* && $mode_skip == *"4"* && $mode_skip == *"5"* && $mode_skip == *"6"* && $mode_skip == *"7"* && $mode_skip == *"8"* ]]&&ERRORcode=9
+[[ $mode_skip == *"1"* && $mode_skip == *"2"* && $mode_skip == *"3"* && $mode_skip == *"4"* && $mode_skip == *"5"* && $mode_skip == *"6"* && $mode_skip == *"7"* && $mode_skip == *"8"* && $mode_skip == *"9"* ]]&&ERRORcode=9
 [[ $IPV4check -eq 1 && $IPV6check -eq 0 && $IPV4work -eq 0 ]]&&ERRORcode=40
 [[ $IPV4check -eq 0 && $IPV6check -eq 1 && $IPV6work -eq 0 ]]&&ERRORcode=60
 CurlARG="$useNIC$usePROXY"
@@ -3997,6 +4263,11 @@ fi
 webdelay_objects+=("{\"Category\":\"${wcat_names[$wc]}\",\"Name\":\"${wsite[$wkey]}\",\"Domain\":\"${wdm[$wkey]}\",\"Delay\":$wdelay_json,\"Loss\":$wloss_json}")
 done
 done
+if [[ ${#inbound_json_items[@]} -gt 0 ]];then
+local inbound_array
+inbound_array=$(printf '%s\n' "${inbound_json_items[@]}"|jq -s .)
+netdata=$(echo "$netdata"|jq --argjson inbound_array "$inbound_array" '.InboundDelay = $inbound_array')
+fi
 if [[ ${#webdelay_objects[@]} -gt 0 ]];then
 local webdelay_array
 webdelay_array=$(printf '%s\n' "${webdelay_objects[@]}"|jq -s .)
@@ -4012,6 +4283,7 @@ netdata='{
       "Local": {},
       "Connectivity": [],
       "Delay": [],
+      "InboundDelay": [],
       "Speedtest": [],
       "Transfer": [],
       "SiteDelay": []
@@ -4019,6 +4291,8 @@ netdata='{
 [[ $2 -eq 4 ]]&&hide_ipv4 $IP
 [[ $2 -eq 6 ]]&&hide_ipv6 $IP
 countRunTimes $2
+cache_code=""
+[[ $mode_skip != *"6"* ]]&&checkcache $2
 [[ $mode_skip != *"1"* || $mode_skip != *"3"* ]]&&db_bgptools $2
 [[ $mode_skip != *"1"* ]]&&db_henet $2
 [[ $mode_skip != *"1"* ]]&&db_bgp_fallback $2
@@ -4030,9 +4304,10 @@ getnat=()
 [[ $mode_skip != *"4"* ]]&&get_delay $2
 [[ $mode_skip != *"5"* && $mode_route -eq 0 ]]&&get_route $2
 [[ $mode_skip != *"5"* && $mode_route -eq 1 ]]&&get_route_mode $2
-[[ $mode_skip != *"6"* && $2 -eq 4 ]]&&speedtest_test
-[[ $mode_skip != *"7"* ]]&&iperf_test $2
-[[ $mode_skip != *"8"* ]]&&get_webdelay $2
+[[ $mode_skip != *"6"* ]]&&get_inbound $2
+[[ $mode_skip != *"7"* && $2 -eq 4 ]]&&speedtest_test
+[[ $mode_skip != *"8"* ]]&&iperf_test $2
+[[ $mode_skip != *"9"* ]]&&get_webdelay $2
 echo -ne "$Font_LineClear" 1>&2
 if [ $2 -eq 4 ]||[[ $IPV4work -eq 0 || $IPV4check -eq 0 ]];then
 for ((i=0; i<ADLines; i++));do
@@ -4046,9 +4321,10 @@ local net_report=$(show_head
 [[ $mode_skip != *"3"* ]]&&show_conn
 [[ $mode_skip != *"4"* ]]&&show_delay
 [[ $mode_skip != *"5"* ]]&&show_route $2
-[[ $mode_skip != *"6"* && $2 -eq 4 ]]&&show_speedtest
-[[ $mode_skip != *"7"* ]]&&show_iperf
-[[ $mode_skip != *"8"* ]]&&show_webdelay $2
+[[ $mode_skip != *"6"* ]]&&show_inbound
+[[ $mode_skip != *"7"* && $2 -eq 4 ]]&&show_speedtest
+[[ $mode_skip != *"8"* ]]&&show_iperf
+[[ $mode_skip != *"9"* ]]&&show_webdelay $2
 show_tail)
 [[ mode_json -eq 1 || mode_output -eq 1 || mode_privacy -eq 0 ]]&&save_json $2
 [[ mode_privacy -eq 0 ]]&&report_link=$(curl -$2 -s -X POST https://upload.check.place -d "type=net" --data-urlencode "json=$netdata" --data-urlencode "content=$net_report")
