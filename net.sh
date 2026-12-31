@@ -2670,6 +2670,7 @@ if ((lval==0));then
 loss_col="$Font_Green"
 else
 loss_col="$Font_Red"
+delay_col="$Font_Red"
 fi
 else
 loss_str="-"
