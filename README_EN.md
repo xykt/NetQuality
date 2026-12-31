@@ -15,7 +15,7 @@
 - Base data sourced from *BGP.TOOLS* and *BGP.HE.NET* databases
 - Intuitive display of upstream and access information
 - Return latency tests for China Mainland’s 31 provinces/cities/autonomous regions via China Telecom, China Unicom, and China Mobile
-- Speed test for China Mainland’s three major ISPs (including the Greater Bay Area) based on *SPEEDTEST.NET*
+- Speed test for China Mainland’s three major ISPs (including the Greater Bay Area) based on *Volcengine*
 - Full China Telecom/Unicom/Mobile return route display powered by *NextTrace*
 - Global speed and latency tests across five continents
 - Flexible test modes: latency mode, low data mode, selective section skipping
@@ -212,7 +212,7 @@ docker run --rm --net=host -it xykt/netquality -E & docker rmi xykt/netquality >
 
 - Thanks to the NextTrace team​ ([Official Site](https://www.nxtrace.org/), [GitHub](https://github.com/nxtrace/NTrace-core)) for providing a stable and reliable ​three-network return route testing tool. The IP geolocation and network path data used in Part 5 of this project are provided by the official NextTrace API.
 
-- ​Thanks to [Speedtest.net](https://www.speedtest.net/) and [Speedtest® CLI​](https://www.speedtest.net/apps/cli), which is currently the ​only available command-line three-network speed testing tool​ in mainland China.
+- Thanks to [Volcengine](https://www.volcengine.com/) for supporting the open-source community and providing stable, reliable bidirectional speedtest support for this script across the three major ISPs in Mainland China.
 
 - Special thanks to [GlobalSign@Nodeseek](https://www.nodeseek.com/space/5813#/general) for providing a stable and reliable three-network test address, laying a solid foundation for one of the script's most important features.
 
