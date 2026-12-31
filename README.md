@@ -14,9 +14,9 @@
 - BGP信息、本地策略、接入信息、三网TCP大包延迟、三网回程路由、国内测速、国际互连七大模块
 - 基础数据源自*BGP.TOOLS*及*BGP.HE.NET*数据库
 - 上游及接入信息直观展示
-- 中国大陆地区31个省/市/自治区电信/联通/移动三网回程延迟
-- 基于*SPEEDTEST.NET*的中国大陆（含大湾区）三网网速测试
-- 基于*NextTrace*的三网回程完整路由展示
+- 中国大陆地区31个省/市/自治区电信/联通/移动/教育网四网回程延迟
+- 基于*火山引擎*的中国大陆三网网速测试
+- 基于*NextTrace*的四网回程完整路由展示
 - 全球五大洲网速及延迟测试
 - 延迟模式、低数据模式、跳过任意章节，多种测试方式弹性选择
 - Json输出便于大数据分析
@@ -199,7 +199,7 @@ docker run --rm --net=host -it xykt/netquality & docker rmi xykt/netquality > NU
 
 - 感谢NextTrace项目组（[官网](https://www.nxtrace.org/)，[GitHub](https://github.com/nxtrace/NTrace-core)）提供稳定可靠的三网回程路由测试工具，本项目第五部分所涉及IP地理位置及线路标注数据由NextTrace官方API提供。
 
-- 感谢[SPEETNET.net](https://www.speedtest.net/)，[Speedtest® CLI](https://www.speedtest.net/apps/cli)是目前大陆地区唯一可用的命令行三网测速工具
+- 感谢[火山引擎](https://www.volcengine.com/)造福开源社区，为脚本提供稳定可靠的大陆地区三网双向测速支持
 
 - 感谢[GlobalSign@Nodeseek](https://www.nodeseek.com/space/5813#/general)提供稳定可靠的三网测试地址，你的付出为脚本最重要的功能之一奠定了坚实基础
 
