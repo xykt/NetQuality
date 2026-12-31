@@ -68,6 +68,7 @@ declare -A pshort
 declare -A pname
 declare -A pdm
 declare -A presu
+declare presu_edu=""
 declare -A pavg
 declare -A pout
 declare -A iperfresu
@@ -150,6 +151,7 @@ declare mode_menu=0
 declare mode_output=0
 declare mode_privacy=0
 declare ping_test_count=10
+declare edu_ping_count=30
 declare pingww_test_count=12
 declare webdelay_test_count=20
 declare usesudo="sudo"
@@ -270,6 +272,10 @@ sroute[cm]="CMob"
 sroute[bj]="BJ "
 sroute[sh]="SH "
 sroute[gz]="GZ "
+sroute[edu]="CE "
+sroute[ebj]="BJ  "
+sroute[esh]="SH  "
+sroute[egz]="GZ  "
 sroute[tcp]="TCP:  "
 sroute[udp]="UDP:  "
 sspeedtest[title]="6. CN Speed   $Font_I${Font_U}Snd$Font_Suffix ${Font_I}Delay Retr ${Font_U}Recv$Font_Suffix ${Font_I}Delay$Font_Suffix||Unit ${Font_U}Mbps$Font_Suffix$Font_I ms  ${Font_U}Snd$Font_Suffix ${Font_I}Delay Retr ${Font_U}Recv$Font_Suffix ${Font_I}Delay$Font_Suffix"
@@ -301,9 +307,9 @@ sinfo[nat]="正在检测NAT类型 "
 sinfo[lnat]=16
 sinfo[tcp]="正在检测TCP设置 "
 sinfo[ltcp]=16
-sinfo[delay]="正在检测大陆三网TCP大包延迟"
+sinfo[delay]="正在检测大陆四网TCP大包延迟"
 sinfo[ldelay]=27
-sinfo[route]="正在检测大陆三网回程线路"
+sinfo[route]="正在检测大陆四网回程线路"
 sinfo[lroute]=24
 sinfo[moderoute]="正在检测TCP回程详细路由"
 sinfo[lmoderoute]=23
@@ -363,15 +369,19 @@ sconn[title]="三、接入信息（$Back_Green$Font_White$Font_B*$Font_Suffix$Fo
 sconn[ix]="互联网交换点接入数："
 sconn[upstreams]="上游数量："
 sconn[peers]="对等互联数量："
-sdelay[title]="四、三网TCP大包延迟（$Font_I依次为电信|联通|移动 Step=80ms$Font_Suffix） "
+sdelay[title]="四、四网回程TCP大包（$Font_I依次为电信|联通|移动 Step=80ms$Font_Suffix） "
 sdelay[pingmode]="$(printf '%12s'|tr ' ' '*')电 信$(printf '%21s'|tr ' ' '*')联 通$(printf '%21s'|tr ' ' '*')移 动$(printf '%11s'|tr ' ' '*')"
-sroute[title]="五、三网回程路由（${Font_I}NextTrace API$Font_Suffix）"
+sroute[title]="五、四网回程路由（${Font_I}NextTrace API$Font_Suffix）"
 sroute[ct]="电信"
 sroute[cu]="联通"
 sroute[cm]="移动"
 sroute[bj]="北京"
 sroute[sh]="上海"
 sroute[gz]="广州"
+sroute[edu]="教育"
+sroute[ebj]="北京"
+sroute[esh]="上海"
+sroute[egz]="广州"
 sroute[tcp]="TCP："
 sroute[udp]="UDP："
 sspeedtest[title]="六、国内测速  $Font_I$Font_U回程$Font_Suffix $Font_I延迟 重传  $Font_U去程$Font_Suffix $Font_I延迟$Font_Suffix||单位：${Font_U}Mbps$Font_Suffix$Font_I ms $Font_U回程$Font_Suffix $Font_I延迟 重传  $Font_U去程$Font_Suffix $Font_I延迟$Font_Suffix"
@@ -1588,13 +1598,14 @@ process_pingtestresult(){
 local testresult=$1
 local -A midresu
 local tmp_space=""
-local ipv
+local ipv="${2:-}"
 local index
 local numbers
 local total
 local count
 local lost
 local result
+presu_edu=""
 [[ $mode_ping -eq 1 ]]&&tmp_space=" "
 IFS=$'\n' read -r -d '' -a lines <<<"$testresult"
 for line in "${lines[@]}";do
@@ -1651,6 +1662,57 @@ else
 presu[$province]="$Font_Cyan${pcode[$province]}$prov_space${midresu[${province}1$ipv]}$tmp_space${midresu[${province}2$ipv]}$tmp_space${midresu[${province}3$ipv]}"
 fi
 done
+local edu_p
+for edu_p in 11 31 44;do
+total=0
+count=0
+lost=""
+for i in $(seq 1 $edu_ping_count);do
+numbers=${pout[${edu_p}4$ipv$i]}
+if [[ -z $numbers || $numbers =~ ^0\.0*$ ]];then
+lost="$Font_Red"
+else
+total=$(echo "$total + $numbers"|bc)
+((count++))
+fi
+done
+if ((count>0));then
+local avg=$(echo "scale=0; $total / $count"|bc)
+else
+local avg=0
+fi
+result=""
+for ((i=1; i<edu_ping_count; i+=2));do
+local A="${pout[${edu_p}4$ipv$i]:-0.00}"
+local B="${pout[${edu_p}4$ipv$((i+1))]:-0.00}"
+local char=$(calculate_delay "$A" "$B")
+result+="$char"
+done
+if [[ $avg -gt 240 || $lost == "$Font_Red" ]];then
+lost="$Font_Red"
+elif [[ $avg -gt 150 ]];then
+lost="$Font_Yellow"
+elif [[ $avg -le 150 ]];then
+lost="$Font_Green"
+else
+lost="$Font_Red"
+fi
+pavg[${edu_p}4$ipv]="$avg"
+midresu[${edu_p}4$ipv]="$Font_Green$result$lost$Font_B$(printf '%-3s' "$avg")$Font_Suffix"
+done
+if [[ $mode_ping -eq 1 ]];then
+if [[ $YY == "cn" ]];then
+presu_edu="$Font_Cyan教育网 京${midresu[114$ipv]} $Font_Cyan(教)沪${midresu[314$ipv]} $Font_Cyan(教)粤${midresu[444$ipv]}"
+else
+presu_edu="${Font_Cyan}CERNET BJ${midresu[114$ipv]} $Font_Cyan(CE)SH${midresu[314$ipv]} $Font_Cyan(CE)GD${midresu[444$ipv]}"
+fi
+else
+if [[ $YY == "cn" ]];then
+presu_edu="$Font_Cyan教育网京${midresu[114$ipv]} $Font_Cyan教育网沪${midresu[314$ipv]} $Font_Cyan教育网粤${midresu[444$ipv]}"
+else
+presu_edu="${Font_Cyan}CernetBJ${midresu[114$ipv]} ${Font_Cyan}CernetSH${midresu[314$ipv]} ${Font_Cyan}CernetGD${midresu[444$ipv]}"
+fi
+fi
 }
 get_delay(){
 local temp_info="$Font_Cyan$Font_B${sinfo[delay]}$Font_Suffix"
@@ -1658,15 +1720,28 @@ local temp_info="$Font_Cyan$Font_B${sinfo[delay]}$Font_Suffix"
 show_progress_bar "$temp_info" $((50-${sinfo[ldelay]}))&
 bar_pid="$!"&&disown "$bar_pid"
 trap "kill_progress_bar" RETURN
-[[ $mode_ping -eq 1 ]]&&ping_test_count=44
+ping_test_count=10
+edu_ping_count=30
+if [[ $mode_ping -eq 1 ]];then
+ping_test_count=44
+edu_ping_count=32
+fi
 local max_threads=93
 local available_memory=1024
 [[ "$(uname)" != "Darwin" ]]&&available_memory=$(free -m|awk '/Mem:/ {print $7}')
 local max_threads_by_memory=$(echo "$available_memory / 8"|bc)
 ((max_threads_by_memory<max_threads))&&max_threads=$max_threads_by_memory
+((max_threads<1))&&max_threads=1
 local current_threads=0
-local tmpresult=$(for i in $(seq 1 $ping_test_count)
+local tmpresult=$(for edu_p in 11 31 44
 do
+(for ((ei=1; ei<=edu_ping_count; ei++))
+do
+ping_test "${pdm[${edu_p}4$1]}" "TCP" 1400 "$ei" "$edu_p" 4 "$1"
+done) \
+&
+done
+for i in $(seq 1 $ping_test_count);do
 for province in $(echo "${!pcode[@]}"|sort -n);do
 for j in 1 2 3;do
 ping_test "${pdm[$province$j$1]}" "TCP" 1400 "$i" "$province" "$j" "$1"&
@@ -1679,7 +1754,7 @@ done
 done
 done
 wait)
-process_pingtestresult "$tmpresult"
+process_pingtestresult "$tmpresult" "$1"
 }
 show_delay(){
 local count=0
@@ -1704,6 +1779,7 @@ echo -ne "${presu[$key]} "
 fi
 done
 ((count%resu_per_line!=0))&&echo
+[[ -n $presu_edu ]]&&echo -ne "\r$presu_edu\n"
 }
 nexttrace_test(){
 local domain="$1"
@@ -1740,6 +1816,8 @@ local org="${elements[9]}"
 [[ -n ${ips[$hop]} ]]&&continue
 [[ $ip == 59.43.* ]]&&asn="4809"
 [[ $org == *CTGNet* ]]&&asn="23764"
+[[ -z $asn && $ip == 2001:252:* ]]&&asn="23911"
+[[ -z $asn && ($ip == 2001:da8:* || $ip == 2001:250:* || $ip == 2402:f000:*) ]]&&asn="23910"
 [[ $cn_hop == 0 && $region == *中国* ]]&&cn_hop=$hop
 [[ -n $asn ]]&&all_asn="${all_asn}AS$asn "
 ips["$hop"]="$ip"
@@ -1789,6 +1867,8 @@ fi
 ;;
 "4538")tresucn="CERNET"
 ;;
+"23910"|"23911"|"24348"|"24349"|"24350"|"24351"|"24352"|"24353"|"24354"|"24355"|"24356"|"24357"|"24358"|"24359"|"24360"|"24361"|"24362"|"24363"|"24364"|"24365"|"24366"|"24367"|"24368"|"24369"|"24370"|"24371"|"24372"|"45576"|"59201"|"138369")tresucn="CERN2"
+;;
 "7497")tresucn="CSTNET"
 ;;
 *)tresucn="NoData"
@@ -1806,10 +1886,16 @@ elif [[ $all_asn == *AS4134* ]];then
 tresucn="163"
 elif [[ $all_asn == *AS4837* ]];then
 tresucn="4837"
+elif [[ $all_asn =~ AS(23910|23911|2434[89]|2435[0-9]|2436[0-9]|2437[0-2]|45576|59201|138369)([^0-9]|$) ]];then
+tresucn="CERN2"
+elif [[ $all_asn == *AS4538* ]];then
+tresucn="CERNET"
+elif [[ $all_asn == *AS7497* ]];then
+tresucn="CSTNET"
 fi
 esac
 for ((hop=cn_hop-1; hop>0; hop--));do
-if [[ -n ${asns[$hop]} && ${asns[$hop]} != "58453" && ${asns[$hop]} != "58807" && ${asns[$hop]} != "4837" && ${asns[$hop]} != "10099" && ${asns[$hop]} != "9929" && ${asns[$hop]} != "4134" && ${asns[$hop]} != "4809" && ${asns[$hop]} != "4808" && ${asns[$hop]} != "23764" && ${asns[$hop]} != "4538" && ${asns[$hop]} != "7497" ]];then
+if [[ -n ${asns[$hop]} && ! ${asns[$hop]} =~ ^(58453|58807|4837|10099|9929|4134|4809|4808|23764|4538|7497|23910|23911|2434[89]|2435[0-9]|2436[0-9]|2437[0-2]|45576|59201|138369)$ ]];then
 tresuww="AS${asns[$hop]}"
 break
 fi
@@ -1845,12 +1931,17 @@ while IFS= read -r line;do
 IFS=',' read -r -a elements <<<"$line"
 local hop="${elements[4]}"
 local ip="${elements[5]}"
-[[ ${elements[6]} != *"?"* ]]&&local asn="${elements[6]#AS}"
+local asn=""
+[[ ${elements[6]} != *"?"* ]]&&asn="${elements[6]#AS}"
+if [[ -z $asn ]];then
+[[ $ip == 2001:252:* ]]&&asn="23911"
+[[ $ip == 2001:da8:* || $ip == 2001:250:* || $ip == 2402:f000:* ]]&&asn="23910"
+fi
 ips["$hop"]="$ip"
 asns["$hop"]="$asn"
-[[ -n $asn && $asn != *"?"* ]]&&all_asn="$all_asn$asn "
+[[ -n $asn && $asn != *"?"* ]]&&all_asn="${all_asn}AS$asn "
 ((hop>max_hop))&&max_hop="$hop"
-[[ $cn_hop -eq 0 ]]&&[[ $asn =~ ^("58453"|"58807"|"4837"|"10099"|"9929"|"4134"|"4809"|"23764"|"4538"|"7497")$ ]]&&cn_hop="$hop"
+[[ $cn_hop -eq 0 ]]&&[[ $asn =~ ^(58453|58807|4837|10099|9929|4134|4809|23764|4538|7497|23910|23911|2434[89]|2435[0-9]|2436[0-9]|2437[0-2]|45576|59201|138369)$ ]]&&cn_hop="$hop"
 done <<<"$response"
 [[ $cn_hop == 0 || $cn_hop == $max_hop ]]&&tresucn="Hidden"
 [[ ${asns[$cn_hop]} == "17676" ]]&&cn_hop=$((cn_hop+1))
@@ -1947,6 +2038,8 @@ fi
 ;;
 "4538")tresucn="CERNET"
 ;;
+"23910"|"23911"|"24348"|"24349"|"24350"|"24351"|"24352"|"24353"|"24354"|"24355"|"24356"|"24357"|"24358"|"24359"|"24360"|"24361"|"24362"|"24363"|"24364"|"24365"|"24366"|"24367"|"24368"|"24369"|"24370"|"24371"|"24372"|"45576"|"59201"|"138369")tresucn="CERN2"
+;;
 "7497")tresucn="CSTNET"
 ;;
 *)tresucn="NoData"
@@ -1964,10 +2057,16 @@ elif [[ $all_asn == *AS4134* ]];then
 tresucn="163"
 elif [[ $all_asn == *AS4837* ]];then
 tresucn="4837"
+elif [[ $all_asn =~ AS(23910|23911|2434[89]|2435[0-9]|2436[0-9]|2437[0-2]|45576|59201|138369)([^0-9]|$) ]];then
+tresucn="CERN2"
+elif [[ $all_asn == *AS4538* ]];then
+tresucn="CERNET"
+elif [[ $all_asn == *AS7497* ]];then
+tresucn="CSTNET"
 fi
 esac
 for ((hop=cn_hop-1; hop>0; hop--));do
-if [[ -n ${asns[$hop]} && ${asns[$hop]} != "58453" && ${asns[$hop]} != "58807" && ${asns[$hop]} != "4837" && ${asns[$hop]} != "10099" && ${asns[$hop]} != "9929" && ${asns[$hop]} != "4134" && ${asns[$hop]} != "4809" && ${asns[$hop]} != "23764" && ${asns[$hop]} != "4538" && ${asns[$hop]} != "7497" ]];then
+if [[ -n ${asns[$hop]} && ! ${asns[$hop]} =~ ^(58453|58807|4837|10099|9929|4134|4809|4808|23764|4538|7497|23910|23911|2434[89]|2435[0-9]|2436[0-9]|2437[0-2]|45576|59201|138369)$ ]];then
 tresuww="AS${asns[$hop]}"
 break
 fi
@@ -1985,6 +2084,11 @@ show_progress_bar "$temp_info" $((50-${sinfo[lroute]}))&
 bar_pid="$!"&&disown "$bar_pid"
 trap "kill_progress_bar" RETURN
 local ipv=$1
+rww=()
+rcn=()
+routww=()
+routcn=()
+rgia=0
 local rdomain
 rdomain[1]="bj-ct-v$ipv.ip.zstaticcdn.com"
 rdomain[2]="bj-cu-v$ipv.ip.zstaticcdn.com"
@@ -1995,13 +2099,16 @@ rdomain[6]="sh-cm-v$ipv.ip.zstaticcdn.com"
 rdomain[7]="gd-ct-v$ipv.ip.zstaticcdn.com"
 rdomain[8]="gd-cu-v$ipv.ip.zstaticcdn.com"
 rdomain[9]="gd-cm-v$ipv.ip.zstaticcdn.com"
+rdomain[10]="mirrors.tuna.tsinghua.edu.cn"
+rdomain[11]="ftp.sjtu.edu.cn"
+rdomain[12]="www.scut.edu.cn"
 local max_threads=10
 local available_memory=1024
 [[ "$(uname)" != "Darwin" ]]&&available_memory=$(free -m|awk '/Mem:/ {print $7}')
 local max_threads_by_memory=$(echo "$available_memory / 28"|bc)
 ((max_threads_by_memory<max_threads))&&max_threads=$max_threads_by_memory
 local current_threads=0
-local tmpresult=$(for i in $(seq 1 18)
+local tmpresult=$(for i in $(seq 1 24)
 do
 local protocol="tcp"
 ((i%2==0))&&protocol="udp"
@@ -2030,8 +2137,12 @@ read -r index rww_value rcn_value <<<"$line"
 rww["$index"]="$rww_value"
 rcn["$index"]="$rcn_value"
 [[ ${rcn["$index"]} == "CN2GT" && $rgia -eq 1 ]]&&rcn["$index"]="CN2GIA"
-printf -v spaceww "%$((8-${#rww_value}))s" ""
-printf -v spacecn "%$((6-${#rcn_value}))s" ""
+local wpad=$((8-${#rww_value}))
+((wpad<0))&&wpad=0
+local cpad=$((6-${#rcn_value}))
+((cpad<0))&&cpad=0
+printf -v spaceww "%${wpad}s" ""
+printf -v spacecn "%${cpad}s" ""
 case "$rww_value" in
 "Hidden")colorww="$Back_Red$Font_White$Font_U$Font_B";;
 "NoData")colorww="$Back_Yellow$Font_White$Font_U$Font_B";;
@@ -2078,12 +2189,14 @@ return 0
 show_route(){
 echo -ne "\r${sroute[title]}\n"
 if [[ $mode_route -eq 0 ]];then
-echo -ne "\r$Font_Cyan北京TCP：$Font_Green电信 $Font_Suffix${routww[1]}$Font_Green->$Font_Suffix${routcn[1]} || $Font_Green联通$Font_Suffix $Font_Suffix${routww[3]}$Font_Green->$Font_Suffix${routcn[3]} || $Font_Green移动$Font_Suffix $Font_Suffix${routww[5]}$Font_Green->$Font_Suffix${routcn[5]}\n"
-echo -ne "\r$Font_Cyan北京UDP：$Font_Green电信 $Font_Suffix${routww[2]}$Font_Green->$Font_Suffix${routcn[2]} || $Font_Green联通$Font_Suffix $Font_Suffix${routww[4]}$Font_Green->$Font_Suffix${routcn[4]} || $Font_Green移动$Font_Suffix $Font_Suffix${routww[6]}$Font_Green->$Font_Suffix${routcn[6]}\n"
-echo -ne "\r$Font_Cyan上海TCP：$Font_Green电信 $Font_Suffix${routww[7]}$Font_Green->$Font_Suffix${routcn[7]} || $Font_Green联通$Font_Suffix $Font_Suffix${routww[9]}$Font_Green->$Font_Suffix${routcn[9]} || $Font_Green移动$Font_Suffix $Font_Suffix${routww[11]}$Font_Green->$Font_Suffix${routcn[11]}\n"
-echo -ne "\r$Font_Cyan上海UDP：$Font_Green电信 $Font_Suffix${routww[8]}$Font_Green->$Font_Suffix${routcn[8]} || $Font_Green联通$Font_Suffix $Font_Suffix${routww[10]}$Font_Green->$Font_Suffix${routcn[10]} || $Font_Green移动$Font_Suffix $Font_Suffix${routww[12]}$Font_Green->$Font_Suffix${routcn[12]}\n"
-echo -ne "\r$Font_Cyan广州TCP：$Font_Green电信 $Font_Suffix${routww[13]}$Font_Green->$Font_Suffix${routcn[13]} || $Font_Green联通$Font_Suffix $Font_Suffix${routww[15]}$Font_Green->$Font_Suffix${routcn[15]} || $Font_Green移动$Font_Suffix $Font_Suffix${routww[17]}$Font_Green->$Font_Suffix${routcn[17]}\n"
-echo -ne "\r$Font_Cyan广州UDP：$Font_Green电信 $Font_Suffix${routww[14]}$Font_Green->$Font_Suffix${routcn[14]} || $Font_Green联通$Font_Suffix $Font_Suffix${routww[16]}$Font_Green->$Font_Suffix${routcn[16]} || $Font_Green移动$Font_Suffix $Font_Suffix${routww[18]}$Font_Green->$Font_Suffix${routcn[18]}\n"
+echo -ne "\r$Font_Cyan${sroute[bj]}${sroute[tcp]}$Font_Green${sroute[ct]} $Font_Suffix${routww[1]}$Font_Green->$Font_Suffix${routcn[1]} || $Font_Green${sroute[cu]}$Font_Suffix $Font_Suffix${routww[3]}$Font_Green->$Font_Suffix${routcn[3]} || $Font_Green${sroute[cm]}$Font_Suffix $Font_Suffix${routww[5]}$Font_Green->$Font_Suffix${routcn[5]}\n"
+echo -ne "\r$Font_Cyan${sroute[bj]}${sroute[udp]}$Font_Green${sroute[ct]} $Font_Suffix${routww[2]}$Font_Green->$Font_Suffix${routcn[2]} || $Font_Green${sroute[cu]}$Font_Suffix $Font_Suffix${routww[4]}$Font_Green->$Font_Suffix${routcn[4]} || $Font_Green${sroute[cm]}$Font_Suffix $Font_Suffix${routww[6]}$Font_Green->$Font_Suffix${routcn[6]}\n"
+echo -ne "\r$Font_Cyan${sroute[sh]}${sroute[tcp]}$Font_Green${sroute[ct]} $Font_Suffix${routww[7]}$Font_Green->$Font_Suffix${routcn[7]} || $Font_Green${sroute[cu]}$Font_Suffix $Font_Suffix${routww[9]}$Font_Green->$Font_Suffix${routcn[9]} || $Font_Green${sroute[cm]}$Font_Suffix $Font_Suffix${routww[11]}$Font_Green->$Font_Suffix${routcn[11]}\n"
+echo -ne "\r$Font_Cyan${sroute[sh]}${sroute[udp]}$Font_Green${sroute[ct]} $Font_Suffix${routww[8]}$Font_Green->$Font_Suffix${routcn[8]} || $Font_Green${sroute[cu]}$Font_Suffix $Font_Suffix${routww[10]}$Font_Green->$Font_Suffix${routcn[10]} || $Font_Green${sroute[cm]}$Font_Suffix $Font_Suffix${routww[12]}$Font_Green->$Font_Suffix${routcn[12]}\n"
+echo -ne "\r$Font_Cyan${sroute[gz]}${sroute[tcp]}$Font_Green${sroute[ct]} $Font_Suffix${routww[13]}$Font_Green->$Font_Suffix${routcn[13]} || $Font_Green${sroute[cu]}$Font_Suffix $Font_Suffix${routww[15]}$Font_Green->$Font_Suffix${routcn[15]} || $Font_Green${sroute[cm]}$Font_Suffix $Font_Suffix${routww[17]}$Font_Green->$Font_Suffix${routcn[17]}\n"
+echo -ne "\r$Font_Cyan${sroute[gz]}${sroute[udp]}$Font_Green${sroute[ct]} $Font_Suffix${routww[14]}$Font_Green->$Font_Suffix${routcn[14]} || $Font_Green${sroute[cu]}$Font_Suffix $Font_Suffix${routww[16]}$Font_Green->$Font_Suffix${routcn[16]} || $Font_Green${sroute[cm]}$Font_Suffix $Font_Suffix${routww[18]}$Font_Green->$Font_Suffix${routcn[18]}\n"
+echo -ne "\r$Font_Cyan${sroute[edu]}${sroute[tcp]}$Font_Green${sroute[ebj]} $Font_Suffix${routww[19]}$Font_Green->$Font_Suffix${routcn[19]} || $Font_Green${sroute[esh]}$Font_Suffix $Font_Suffix${routww[21]}$Font_Green->$Font_Suffix${routcn[21]} || $Font_Green${sroute[egz]}$Font_Suffix $Font_Suffix${routww[23]}$Font_Green->$Font_Suffix${routcn[23]}\n"
+echo -ne "\r$Font_Cyan${sroute[edu]}${sroute[udp]}$Font_Green${sroute[ebj]} $Font_Suffix${routww[20]}$Font_Green->$Font_Suffix${routcn[20]} || $Font_Green${sroute[esh]}$Font_Suffix $Font_Suffix${routww[22]}$Font_Green->$Font_Suffix${routcn[22]} || $Font_Green${sroute[egz]}$Font_Suffix $Font_Suffix${routww[24]}$Font_Green->$Font_Suffix${routcn[24]}\n"
 else
 local tmppv=""
 local tmpfont=""
@@ -2438,6 +2551,8 @@ fi
 ;;
 "AS4538")rmcn[$ii]="CERNET"
 ;;
+"AS23910"|"AS23911"|"AS24348"|"AS24349"|"AS24350"|"AS24351"|"AS24352"|"AS24353"|"AS24354"|"AS24355"|"AS24356"|"AS24357"|"AS24358"|"AS24359"|"AS24360"|"AS24361"|"AS24362"|"AS24363"|"AS24364"|"AS24365"|"AS24366"|"AS24367"|"AS24368"|"AS24369"|"AS24370"|"AS24371"|"AS24372"|"AS45576"|"AS59201"|"AS138369")rmcn[$ii]="CERN2"
+;;
 "AS7497")rmcn[$ii]="CSTNET"
 ;;
 *)rmcn[$ii]="NoData"
@@ -2455,6 +2570,12 @@ elif [[ ${rmallasn[$ii]} == *AS4134* ]];then
 rmcn[$ii]="163"
 elif [[ ${rmallasn[$ii]} == *AS4837* ]];then
 rmcn[$ii]="4837"
+elif [[ ${rmallasn[$ii]} =~ AS(23910|23911|2434[89]|2435[0-9]|2436[0-9]|2437[0-2]|45576|59201|138369)([^0-9]|$) ]];then
+rmcn[$ii]="CERN2"
+elif [[ ${rmallasn[$ii]} == *AS4538* ]];then
+rmcn[$ii]="CERNET"
+elif [[ ${rmallasn[$ii]} == *AS7497* ]];then
+rmcn[$ii]="CSTNET"
 fi
 esac
 [[ ${rmcn[$ii]} == *GIA ]]&&rmgia=1
@@ -2462,7 +2583,7 @@ local vara="${rmcnhop[$ii]:-0}"
 vara=${vara#0}
 for ((thop=vara-1; thop>0; thop--));do
 hop=$(printf "%02d" "$thop")
-if [[ -n ${rmresu[$ii${hop}3]} && ${rmresu[$ii${hop}3]} != "AS58453" && ${rmresu[$ii${hop}3]} != "AS58807" && ${rmresu[$ii${hop}3]} != "AS4837" && ${rmresu[$ii${hop}3]} != "AS10099" && ${rmresu[$ii${hop}3]} != "AS9929" && ${rmresu[$ii${hop}3]} != "AS4134" && ${rmresu[$ii${hop}3]} != "AS4809" && ${rmresu[$ii${hop}3]} != "AS4808" && ${rmresu[$ii${hop}3]} != "AS23764" && ${rmresu[$ii${hop}3]} != "AS4538" && ${rmresu[$ii${hop}3]} != "AS7497" ]];then
+if [[ -n ${rmresu[$ii${hop}3]} && ! ${rmresu[$ii${hop}3]} =~ ^AS(58453|58807|4837|10099|9929|4134|4809|4808|23764|4538|7497|23910|23911|2434[89]|2435[0-9]|2436[0-9]|2437[0-2]|45576|59201|138369)$ ]];then
 rmww[$ii]="${rmresu[$ii${hop}3]}"
 break
 fi
@@ -3689,6 +3810,12 @@ pdm[${province}16]="$pcode_lower-ct-v6.ip.zstaticcdn.com"
 pdm[${province}26]="$pcode_lower-cu-v6.ip.zstaticcdn.com"
 pdm[${province}36]="$pcode_lower-cm-v6.ip.zstaticcdn.com"
 done < <(echo "$RESPONSE"|jq -r '.[] | select(.province < 70) | "\(.province) \(.code) \(.short) \(.name)"')
+pdm[1144]="mirrors.tuna.tsinghua.edu.cn"
+pdm[1146]="mirrors.tuna.tsinghua.edu.cn"
+pdm[3144]="ftp.sjtu.edu.cn"
+pdm[3146]="ftp.sjtu.edu.cn"
+pdm[4444]="www.scut.edu.cn"
+pdm[4446]="www.scut.edu.cn"
 if [[ -n $mode_route_pv ]];then
 lower_optarg="$mode_route_pv"
 mode_route_pv=""
@@ -3798,7 +3925,17 @@ delay_object+="},
 for ((resu=1; resu<=ping_test_count; resu++));do
 delay_object+=", \"$resu\": \"${pout[${key}3$1$resu]:-null}\""
 done
-delay_object+="}}"
+delay_object+="}"
+if [[ $key == "11" || $key == "31" || $key == "44" ]];then
+delay_object+=",
+            \"CE\": {
+                \"Average\": \"${pavg[${key}4$1]:-null}\""
+for ((resu=1; resu<=edu_ping_count; resu++));do
+delay_object+=", \"$resu\": \"${pout[${key}4$1$resu]:-null}\""
+done
+delay_object+="}"
+fi
+delay_object+="}"
 delay_objects+=("$delay_object")
 done
 delay_array=$(printf '%s\n' "${delay_objects[@]}"|jq -s .)
