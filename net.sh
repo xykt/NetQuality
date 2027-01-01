@@ -9,7 +9,7 @@
 # strictly preserve all latest sponsor ANSI displays (content, styling, timing,
 # and dimensions) verbatim, and display the Original Project URL in all reports.
 # ==============================================================================
-script_version="v2027-01-01"
+script_version="v2027-01-02"
 check_bash(){
 local current_bash_version=$(bash --version|head -n 1|awk '{for(i=1;i<=NF;i++) if ($i ~ /^[0-9]+\.[0-9]+(\.[0-9]+)?/) print $i}')
 local major_version=$(echo "$current_bash_version"|cut -d'.' -f1)
@@ -291,7 +291,6 @@ sinbound[CU]="$Font_Cyan${Font_B}Unicom: $Font_Suffix"
 sinbound[CM]="$Font_Cyan${Font_B}Mobile: $Font_Suffix"
 sinbound[CE]="$Font_Cyan${Font_B}CERNET: $Font_Suffix"
 sinbound[DC]="$Font_Cyan${Font_B}IDC:    $Font_Suffix"
-sinbound[nodata]="${Font_Yellow}No inbound data available$Font_Suffix"
 sspeedtest[title]="7. CN Speed   $Font_I${Font_U}Snd$Font_Suffix ${Font_I}Delay Retr ${Font_U}Recv$Font_Suffix ${Font_I}Delay$Font_Suffix||Unit ${Font_U}Mbps$Font_Suffix$Font_I ms  ${Font_U}Snd$Font_Suffix ${Font_I}Delay Retr ${Font_U}Recv$Font_Suffix ${Font_I}Delay$Font_Suffix"
 siperf[title]="8. Global Network   $Font_I${Font_U}Send$Font_Suffix ${Font_I}Retr ${Font_U}Recv$Font_Suffix ${Font_I}Retr$Font_Suffix||Unit: ms ${Font_U}Mbps$Font_Suffix$Font_I Delay ${Font_U}Send$Font_Suffix ${Font_I}Retr ${Font_U}Recv$Font_Suffix ${Font_I}Retr$Font_Suffix"
 siperf[send]=" Send"
@@ -406,7 +405,6 @@ sinbound[CU]="$Font_Cyan$Font_B联通：  $Font_Suffix"
 sinbound[CM]="$Font_Cyan$Font_B移动：  $Font_Suffix"
 sinbound[CE]="$Font_Cyan$Font_B教育网：$Font_Suffix"
 sinbound[DC]="$Font_Cyan$Font_B机房：  $Font_Suffix"
-sinbound[nodata]="$Font_Yellow暂无去程数据（接口暂不可用）$Font_Suffix"
 sspeedtest[title]="七、国内测速  $Font_I$Font_U回程$Font_Suffix $Font_I延迟 重传  $Font_U去程$Font_Suffix $Font_I延迟$Font_Suffix||单位：${Font_U}Mbps$Font_Suffix$Font_I ms $Font_U回程$Font_Suffix $Font_I延迟 重传  $Font_U去程$Font_Suffix $Font_I延迟$Font_Suffix"
 siperf[title]="八、国际互连   $Font_I延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix||单位：ms ${Font_U}Mbps$Font_Suffix$Font_I  延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix"
 siperf[send]="之发送"
@@ -2865,16 +2863,12 @@ done
 done
 }
 show_inbound(){
-[[ $inbound_err == "err_403" ]]&&return 0
+[[ ${#inbound_lines[@]} -eq 0 ]]&&return 0
 echo -ne "\r${sinbound[title]}\n"
-if [[ ${#inbound_lines[@]} -gt 0 ]];then
 local ln
 for ln in "${inbound_lines[@]}";do
 echo -ne "\r$ln\n"
 done
-else
-echo -ne "\r${sinbound[nodata]}\n"
-fi
 }
 parse_iperf3_result(){
 local server=$1
