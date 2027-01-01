@@ -286,11 +286,11 @@ sroute[egz]="GZ  "
 sroute[tcp]="TCP:  "
 sroute[udp]="UDP:  "
 sinbound[title]="6. CN Inbound ICMP Delay (${Font_I}Region, Avg ms, Loss$Font_Suffix)"
-sinbound[CT]="$Font_Cyan${Font_B}CT ICMP $Font_Suffix"
-sinbound[CU]="$Font_Cyan${Font_B}CU ICMP $Font_Suffix"
-sinbound[CM]="$Font_Cyan${Font_B}CM ICMP $Font_Suffix"
-sinbound[CE]="$Font_Cyan${Font_B}CE ICMP $Font_Suffix"
-sinbound[DC]="$Font_Cyan${Font_B}DC ICMP $Font_Suffix"
+sinbound[CT]="$Font_Cyan${Font_B}Telecom:$Font_Suffix"
+sinbound[CU]="$Font_Cyan${Font_B}Unicom: $Font_Suffix"
+sinbound[CM]="$Font_Cyan${Font_B}Mobile: $Font_Suffix"
+sinbound[CE]="$Font_Cyan${Font_B}CERNET: $Font_Suffix"
+sinbound[DC]="$Font_Cyan${Font_B}IDC:    $Font_Suffix"
 sinbound[nodata]="${Font_Yellow}No inbound data available$Font_Suffix"
 sspeedtest[title]="7. CN Speed   $Font_I${Font_U}Snd$Font_Suffix ${Font_I}Delay Retr ${Font_U}Recv$Font_Suffix ${Font_I}Delay$Font_Suffix||Unit ${Font_U}Mbps$Font_Suffix$Font_I ms  ${Font_U}Snd$Font_Suffix ${Font_I}Delay Retr ${Font_U}Recv$Font_Suffix ${Font_I}Delay$Font_Suffix"
 siperf[title]="8. Global Network   $Font_I${Font_U}Send$Font_Suffix ${Font_I}Retr ${Font_U}Recv$Font_Suffix ${Font_I}Retr$Font_Suffix||Unit: ms ${Font_U}Mbps$Font_Suffix$Font_I Delay ${Font_U}Send$Font_Suffix ${Font_I}Retr ${Font_U}Recv$Font_Suffix ${Font_I}Retr$Font_Suffix"
@@ -401,11 +401,11 @@ sroute[egz]="广州"
 sroute[tcp]="TCP："
 sroute[udp]="UDP："
 sinbound[title]="六、四网去程ICMP延迟（$Font_I依次为地区、平均延迟、丢包数量$Font_Suffix）"
-sinbound[CT]="$Font_Cyan$Font_B电信去程$Font_Suffix"
-sinbound[CU]="$Font_Cyan$Font_B联通去程$Font_Suffix"
-sinbound[CM]="$Font_Cyan$Font_B移动去程$Font_Suffix"
-sinbound[CE]="$Font_Cyan$Font_B教育去程$Font_Suffix"
-sinbound[DC]="$Font_Cyan$Font_B机房去程$Font_Suffix"
+sinbound[CT]="$Font_Cyan$Font_B电信：  $Font_Suffix"
+sinbound[CU]="$Font_Cyan$Font_B联通：  $Font_Suffix"
+sinbound[CM]="$Font_Cyan$Font_B移动：  $Font_Suffix"
+sinbound[CE]="$Font_Cyan$Font_B教育网：$Font_Suffix"
+sinbound[DC]="$Font_Cyan$Font_B机房：  $Font_Suffix"
 sinbound[nodata]="$Font_Yellow暂无去程数据（接口暂不可用）$Font_Suffix"
 sspeedtest[title]="七、国内测速  $Font_I$Font_U回程$Font_Suffix $Font_I延迟 重传  $Font_U去程$Font_Suffix $Font_I延迟$Font_Suffix||单位：${Font_U}Mbps$Font_Suffix$Font_I ms $Font_U回程$Font_Suffix $Font_I延迟 重传  $Font_U去程$Font_Suffix $Font_I延迟$Font_Suffix"
 siperf[title]="八、国际互连   $Font_I延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix||单位：ms ${Font_U}Mbps$Font_Suffix$Font_I  延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix"
@@ -1582,15 +1582,15 @@ elif [[ $(echo "$num2 > 240"|bc) -eq 1 ]];then
 delay=$((delay+0xB8))
 fi
 local delay_hex=$(printf "%X" "$delay")
-local unicode_char=$(echo -e "\u${delay_hex: -4}")
+delay_braille_char=$(echo -e "\u${delay_hex: -4}")
 if [[ $(echo "$num1 > 240"|bc) -eq 1 || $(echo "$num2 > 240"|bc) -eq 1 || $(echo "$num1 == 0"|bc) -eq 1 || $(echo "$num2 == 0"|bc) -eq 1 ]];then
-echo "$Font_Red$unicode_char"
+delay_braille_color="$Font_Red"
 elif [[ $(echo "$num1 > 150"|bc) -eq 1 || $(echo "$num2 > 150"|bc) -eq 1 ]];then
-echo "$Font_Yellow$unicode_char"
+delay_braille_color="$Font_Yellow"
 elif [[ $(echo "$num1 <= 150"|bc) -eq 1 && $(echo "$num2 <= 150"|bc) -eq 1 ]];then
-echo "$Font_Green$unicode_char"
+delay_braille_color="$Font_Green"
 else
-echo "$Font_Red$unicode_char"
+delay_braille_color="$Font_Red"
 fi
 }
 ping_test(){
@@ -1663,11 +1663,17 @@ else
 local avg=0
 fi
 result=""
+local delay_braille_char="" delay_braille_color="" last_color="" avg_color=""
 for ((i=1; i<ping_test_count; i+=2));do
 local A="${pout[$province$j$ipv$i]}"
 local B="${pout[$province$j$ipv$((i+1))]}"
-local char=$(calculate_delay "$A" "$B")
-result+="$char"
+calculate_delay "$A" "$B"
+if [[ $delay_braille_color != "$last_color" ]];then
+result+="$delay_braille_color$delay_braille_char"
+last_color="$delay_braille_color"
+else
+result+="$delay_braille_char"
+fi
 done
 if [[ $avg -gt 240 || $lost == "$Font_Red" ]];then
 lost="$Font_Red"
@@ -1679,7 +1685,9 @@ else
 lost="$Font_Red"
 fi
 pavg[$province$j$ipv]="$avg"
-midresu[$province$j$ipv]="$Font_Green$result$lost$Font_B$(printf '%-3s' "$avg")$Font_Suffix"
+avg_color="$lost"
+[[ $lost == "$last_color" ]]&&avg_color=""
+midresu[$province$j$ipv]="$result$avg_color$Font_B$(printf '%-3s' "$avg")$Font_Suffix"
 done
 local prov_space=""
 [[ $mode_ping -eq 1 ]]&&prov_space=" "
@@ -1709,11 +1717,17 @@ else
 local avg=0
 fi
 result=""
+local delay_braille_char="" delay_braille_color="" last_color="" avg_color=""
 for ((i=1; i<edu_ping_count; i+=2));do
 local A="${pout[${edu_p}4$ipv$i]:-0.00}"
 local B="${pout[${edu_p}4$ipv$((i+1))]:-0.00}"
-local char=$(calculate_delay "$A" "$B")
-result+="$char"
+calculate_delay "$A" "$B"
+if [[ $delay_braille_color != "$last_color" ]];then
+result+="$delay_braille_color$delay_braille_char"
+last_color="$delay_braille_color"
+else
+result+="$delay_braille_char"
+fi
 done
 if [[ $avg -gt 240 || $lost == "$Font_Red" ]];then
 lost="$Font_Red"
@@ -1725,7 +1739,9 @@ else
 lost="$Font_Red"
 fi
 pavg[${edu_p}4$ipv]="$avg"
-midresu[${edu_p}4$ipv]="$Font_Green$result$lost$Font_B$(printf '%-3s' "$avg")$Font_Suffix"
+avg_color="$lost"
+[[ $lost == "$last_color" ]]&&avg_color=""
+midresu[${edu_p}4$ipv]="$result$avg_color$Font_B$(printf '%-3s' "$avg")$Font_Suffix"
 done
 if [[ $mode_ping -eq 1 ]];then
 if [[ $YY == "cn" ]];then
@@ -3015,11 +3031,17 @@ else
 local avg=0
 fi
 result=""
+local delay_braille_char="" delay_braille_color="" last_color="" avg_color=""
 for ((i=1; i<pingww_test_count; i+=2));do
 local A="${ipout[$key$ipv$i]}"
 local B="${ipout[$key$ipv$((i+1))]}"
-local char=$(calculate_delay "$A" "$B")
-result+="$char"
+calculate_delay "$A" "$B"
+if [[ $delay_braille_color != "$last_color" ]];then
+result+="$delay_braille_color$delay_braille_char"
+last_color="$delay_braille_color"
+else
+result+="$delay_braille_char"
+fi
 done
 if [[ $avg -gt 240 || $lost == "$Font_Red" ]];then
 lost="$Font_Red"
@@ -3031,7 +3053,9 @@ else
 lost="$Font_Red"
 fi
 iavg[$key]="$avg"
-midresu[$key$ipv]="$Font_Green$result$lost$Font_B$(printf '%3s' "$avg")$Font_Suffix"
+avg_color="$lost"
+[[ $lost == "$last_color" ]]&&avg_color=""
+midresu[$key$ipv]="$result$avg_color$Font_B$(printf '%3s' "$avg")$Font_Suffix"
 if [[ $YY == "cn" ]];then
 tmp_space=$((10-${#icity[$key]}*2))
 else
