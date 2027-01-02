@@ -1,7 +1,7 @@
 #!/bin/bash
 # ==============================================================================
 # Project:   NetQuality (https://github.com/xykt/NetQuality)
-# Copyright: (C) 2024-2026 xykt (https://github.com/xykt)
+# Copyright: (C) 2024-2027 xykt (https://github.com/xykt)
 # License:   XYKT Network Copyleft and Sponsorship Preservation License v1.0
 #            (XYCS-1.0) - See LICENSE file in the project root for full terms.
 # MANDATORY NOTICE:
@@ -344,7 +344,7 @@ shead[time_raw]=$(TZ="Asia/Shanghai" date +"%Y-%m-%d %H:%M:%S CST")
 shead[time]="报告时间：${shead[time_raw]}"
 shead[ltitle]=18
 shead[ptime]=$(printf '%12s' '')
-sbgp[title]="一、BGP信息（${Font_I}BGP.TOOLS & HE.NET$Font_Suffix）"
+sbgp[title]="一、BGP信息（${Font_I}BGP.TOOLS & HE.NET${Font_Suffix}）"
 sbgp[ipinfo]="注册信息：          "
 sbgp[prefix]="网段信息：          "
 sbgp[country]="地区：              "
@@ -362,15 +362,15 @@ slocal[port]="端口行为："
 slocal[mapping]="映射行为："
 slocal[filter]="过滤行为："
 slocal[hairpin]="环回："
-slocal[m0]="$Font_Green独立映射  $Font_Suffix"
-slocal[m1]="$Font_Red依赖映射  $Font_Suffix"
-slocal[f1]="$Font_Green端点独立过滤 $Font_Suffix"
-slocal[f2]="$Font_Yellow地址依赖过滤 $Font_Suffix"
-slocal[f3]="$Font_Red端口依赖过滤 $Font_Suffix"
-slocal[p0]="$Font_Yellow端口随机  $Font_Suffix"
-slocal[p1]="$Font_Green端口保留  $Font_Suffix"
-slocal[h0]="$Font_Green支持$Font_Suffix"
-slocal[h1]="$Font_Red不支持$Font_Suffix"
+slocal[m0]="${Font_Green}独立映射  $Font_Suffix"
+slocal[m1]="${Font_Red}依赖映射  $Font_Suffix"
+slocal[f1]="${Font_Green}端点独立过滤 $Font_Suffix"
+slocal[f2]="${Font_Yellow}地址依赖过滤 $Font_Suffix"
+slocal[f3]="${Font_Red}端口依赖过滤 $Font_Suffix"
+slocal[p0]="${Font_Yellow}端口随机  $Font_Suffix"
+slocal[p1]="${Font_Green}端口保留  $Font_Suffix"
+slocal[h0]="${Font_Green}支持$Font_Suffix"
+slocal[h1]="${Font_Red}不支持$Font_Suffix"
 slocal[open]="$Back_Green$Font_White$Font_B 开放网络无NAT $Font_Suffix"
 slocal[full]="$Font_White$Font_B 全锥形 $Font_Suffix"
 slocal[rest]="$Back_Yellow$Font_White$Font_B 受限锥形 $Font_Suffix"
@@ -380,13 +380,13 @@ slocal[fail]="$Back_Red$Font_White$Font_B 检测错误 $Font_Suffix"
 slocal[firewall]="$Back_Yellow$Font_White$Font_B 防火墙 $Font_Suffix"
 slocal[block]="$Back_Red$Font_White$Font_B 连接失败 $Font_Suffix"
 slocal[unknown]="$Back_Yellow$Font_White$Font_B 未知NAT类型 $Font_Suffix"
-sconn[title]="三、接入信息（$Back_Green$Font_White$Font_B*$Font_Suffix$Font_I=Tier1 $Font_Suffix$Back_Yellow$Font_White$Font_B*$Font_Suffix$Font_I=非Tier1 $Font_Suffix$Font_U*$Font_Suffix$Font_I=上游$Font_Suffix）"
+sconn[title]="三、接入信息（$Back_Green$Font_White$Font_B*$Font_Suffix$Font_I=Tier1 $Font_Suffix$Back_Yellow$Font_White$Font_B*$Font_Suffix$Font_I=非Tier1 $Font_Suffix$Font_U*$Font_Suffix$Font_I=上游${Font_Suffix}）"
 sconn[ix]="互联网交换点接入数："
 sconn[upstreams]="上游数量："
 sconn[peers]="对等互联数量："
-sdelay[title]="四、四网回程TCP大包（$Font_I依次为电信|联通|移动 Step=80ms$Font_Suffix） "
+sdelay[title]="四、四网回程TCP大包（${Font_I}依次为电信|联通|移动 Step=80ms${Font_Suffix}） "
 sdelay[pingmode]="$(printf '%12s'|tr ' ' '*')电 信$(printf '%21s'|tr ' ' '*')联 通$(printf '%21s'|tr ' ' '*')移 动$(printf '%11s'|tr ' ' '*')"
-sroute[title]="五、四网回程路由（${Font_I}NextTrace API$Font_Suffix）"
+sroute[title]="五、四网回程路由（${Font_I}NextTrace API${Font_Suffix}）"
 sroute[ct]="电信"
 sroute[cu]="联通"
 sroute[cm]="移动"
@@ -399,21 +399,21 @@ sroute[esh]="上海"
 sroute[egz]="广州"
 sroute[tcp]="TCP："
 sroute[udp]="UDP："
-sinbound[title]="六、四网去程ICMP延迟（$Font_I依次为地区、平均延迟、丢包数量$Font_Suffix）"
-sinbound[CT]="$Font_Cyan$Font_B电信：  $Font_Suffix"
-sinbound[CU]="$Font_Cyan$Font_B联通：  $Font_Suffix"
-sinbound[CM]="$Font_Cyan$Font_B移动：  $Font_Suffix"
-sinbound[CE]="$Font_Cyan$Font_B教育网：$Font_Suffix"
-sinbound[DC]="$Font_Cyan$Font_B机房：  $Font_Suffix"
-sspeedtest[title]="七、国内测速  $Font_I$Font_U回程$Font_Suffix $Font_I延迟 重传  $Font_U去程$Font_Suffix $Font_I延迟$Font_Suffix||单位：${Font_U}Mbps$Font_Suffix$Font_I ms $Font_U回程$Font_Suffix $Font_I延迟 重传  $Font_U去程$Font_Suffix $Font_I延迟$Font_Suffix"
-siperf[title]="八、国际互连   $Font_I延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix||单位：ms ${Font_U}Mbps$Font_Suffix$Font_I  延迟 $Font_U发送$Font_Suffix $Font_I重传 $Font_U接收$Font_Suffix $Font_I重传$Font_Suffix"
+sinbound[title]="六、四网去程ICMP延迟（${Font_I}依次为地区、平均延迟、丢包数量${Font_Suffix}）"
+sinbound[CT]="$Font_Cyan${Font_B}电信：  $Font_Suffix"
+sinbound[CU]="$Font_Cyan${Font_B}联通：  $Font_Suffix"
+sinbound[CM]="$Font_Cyan${Font_B}移动：  $Font_Suffix"
+sinbound[CE]="$Font_Cyan${Font_B}教育网：$Font_Suffix"
+sinbound[DC]="$Font_Cyan${Font_B}机房：  $Font_Suffix"
+sspeedtest[title]="七、国内测速  $Font_I${Font_U}回程$Font_Suffix ${Font_I}延迟 重传  ${Font_U}去程$Font_Suffix ${Font_I}延迟$Font_Suffix||单位：${Font_U}Mbps$Font_Suffix$Font_I ms ${Font_U}回程$Font_Suffix ${Font_I}延迟 重传  ${Font_U}去程$Font_Suffix ${Font_I}延迟$Font_Suffix"
+siperf[title]="八、国际互连   ${Font_I}延迟 ${Font_U}发送$Font_Suffix ${Font_I}重传 ${Font_U}接收$Font_Suffix ${Font_I}重传$Font_Suffix||单位：ms ${Font_U}Mbps$Font_Suffix$Font_I  延迟 ${Font_U}发送$Font_Suffix ${Font_I}重传 ${Font_U}接收$Font_Suffix ${Font_I}重传$Font_Suffix"
 siperf[send]="之发送"
 siperf[recv]="之接收"
-swebdelay[title]="九、主流网站延迟 ${Font_I}ms$Font_Suffix||流媒体   $Font_I延迟 丢包$Font_Suffix||社交/AI  $Font_I延迟 丢包$Font_Suffix||内容分发  $Font_I延迟 丢包$Font_Suffix"
+swebdelay[title]="九、主流网站延迟 ${Font_I}ms$Font_Suffix||流媒体   ${Font_I}延迟 丢包$Font_Suffix||社交/AI  ${Font_I}延迟 丢包$Font_Suffix||内容分发  ${Font_I}延迟 丢包$Font_Suffix"
 stail[stoday]="今日网络检测量："
 stail[stotal]="；总检测量："
 stail[thanks]="。感谢使用xy系列脚本！"
-stail[link]="$Font_I报告链接：$Font_U"
+stail[link]="${Font_I}报告链接：$Font_U"
 ;;
 *)echo -ne "ERROR: Language not supported!"
 esac
@@ -604,11 +604,11 @@ local random_browser_index=$((RANDOM%${#browsers_keys[@]}))
 local browser=${browsers_keys[random_browser_index]}
 case $browser in
 Chrome)local versions=(${browsers[Chrome]})
-local version=${versions[RANDOM%${#versions[@]}]}
+local version=${versions[$RANDOM%${#versions[@]}]}
 UA_Browser="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$version Safari/537.36"
 ;;
 Firefox)local versions=(${browsers[Firefox]})
-local version=${versions[RANDOM%${#versions[@]}]}
+local version=${versions[$RANDOM%${#versions[@]}]}
 UA_Browser="Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:$version) Gecko/20100101 Firefox/$version"
 esac
 CurlHeaders=(
@@ -803,7 +803,7 @@ calc_padding(){
 local input_text="$1"
 local total_width=$2
 local title_length=$(calculate_display_width "$input_text")
-local left_padding=$(((total_width-title_length)/2))
+local left_padding=$(((total_width - title_length)/2))
 if [[ $left_padding -gt 0 ]];then
 PADDING=$(printf '%*s' $left_padding)
 else
@@ -911,7 +911,7 @@ local o3=$((10#${BASH_REMATCH[3]}))
 local c_masked
 for ((plen=24; plen>=16; plen--));do
 keep=$((plen-16))
-mask=$(((255<<(8-keep))&255))
+mask=$(((255 << (8 - keep))&255))
 c_masked=$((o3&mask))
 cand="$o1.$o2.$c_masked.0/$plen"
 if [[ -z ${seen_fp[$cand]} ]];then
@@ -942,7 +942,7 @@ local h2=$((16#${full_arr[2]}))
 local h2_masked
 for ((plen=48; plen>=32; plen--));do
 keep=$((plen-32))
-mask=$(((65535<<(16-keep))&65535))
+mask=$(((65535 << (16 - keep))&65535))
 h2_masked=$((h2&mask))
 if ((h2_masked!=0));then
 cand=$(printf '%x:%x:%x::/%d' "$h0" "$h1" "$h2_masked" "$plen")
@@ -1471,7 +1471,7 @@ bgp[neighbortotal]="256"
 convert_output=$(curl $CurlARG -s -m 10 "${CurlHeaders[@]}" -L --url "https://bgp.tools/pfximg/$cidr"|convert png:- txt:- 2>/dev/null)
 [[ -n $convert_output ]]&&bgp[neighboractive]=$(grep -E -c "#0003FF|#4041BE" <<<"$convert_output")
 fi
-bgp[iptotal]="$((2**(32-${bgp[prefixnum]})))"
+bgp[iptotal]="$((2**(32 - ${bgp[prefixnum]})))"
 convert_output=$(curl $CurlARG -s -m 10 "${CurlHeaders[@]}" -L --url "https://bgp.tools/pfximg/${bgp[prefix]}"|convert png:- txt:- 2>/dev/null)
 [[ -n $convert_output ]]&&bgp[ipactive]=$(grep -E -c "#0003FF|#4041BE" <<<"$convert_output")
 }
@@ -1510,9 +1510,9 @@ getnat[nat]=$(echo "$result"|grep -oE "0x[0-9A-Fa-f]+")
 [[ -z ${getnat[nat]} ]]&&return 1
 local val=$((${getnat[nat]}))
 local portpres=$((val&0x01))
-local filtering=$(((val&0x06)>>1))
-local mapping=$(((val&0x08)>>3))
-local hairpin=$(((val&0x10)>>4))
+local filtering=$(((val & 0x06)>>1))
+local mapping=$(((val & 0x08)>>3))
+local hairpin=$(((val & 0x10)>>4))
 getnat[m]=$mapping
 getnat[f]=$filtering
 getnat[p]=$portpres
@@ -1743,13 +1743,13 @@ midresu[${edu_p}4$ipv]="$result$avg_color$Font_B$(printf '%-3s' "$avg")$Font_Suf
 done
 if [[ $mode_ping -eq 1 ]];then
 if [[ $YY == "cn" ]];then
-presu_edu="$Font_Cyan教育网 京${midresu[114$ipv]} $Font_Cyan(教)沪${midresu[314$ipv]} $Font_Cyan(教)粤${midresu[444$ipv]}"
+presu_edu="${Font_Cyan}教育网 京${midresu[114$ipv]} $Font_Cyan(教)沪${midresu[314$ipv]} $Font_Cyan(教)粤${midresu[444$ipv]}"
 else
 presu_edu="${Font_Cyan}CERNET BJ${midresu[114$ipv]} $Font_Cyan(CE)SH${midresu[314$ipv]} $Font_Cyan(CE)GD${midresu[444$ipv]}"
 fi
 else
 if [[ $YY == "cn" ]];then
-presu_edu="$Font_Cyan教育网京${midresu[114$ipv]} $Font_Cyan教育网沪${midresu[314$ipv]} $Font_Cyan教育网粤${midresu[444$ipv]}"
+presu_edu="${Font_Cyan}教育网京${midresu[114$ipv]} ${Font_Cyan}教育网沪${midresu[314$ipv]} ${Font_Cyan}教育网粤${midresu[444$ipv]}"
 else
 presu_edu="${Font_Cyan}CernetBJ${midresu[114$ipv]} ${Font_Cyan}CernetSH${midresu[314$ipv]} ${Font_Cyan}CernetGD${midresu[444$ipv]}"
 fi
@@ -1779,8 +1779,7 @@ do
 (for ((ei=1; ei<=edu_ping_count; ei++))
 do
 ping_test "${pdm[${edu_p}4$1]}" "TCP" 1400 "$ei" "$edu_p" 4 "$1"
-done) \
-&
+done)&
 done
 for i in $(seq 1 $ping_test_count);do
 for province in $(echo "${!pcode[@]}"|sort -n);do
@@ -1799,7 +1798,7 @@ process_pingtestresult "$tmpresult" "$1"
 }
 show_delay(){
 local count=0
-local resu_per_line=$(((display_max_len+1)/(ping_test_count*3/2+12)))
+local resu_per_line=$(((display_max_len + 1)/(ping_test_count * 3 / 2 + 12)))
 if [[ $mode_ping -eq 1 ]];then
 resu_per_line=1
 echo -ne "\r${sdelay[pingmode]}\n"
@@ -2154,9 +2153,9 @@ do
 local protocol="tcp"
 ((i%2==0))&&protocol="udp"
 if [[ $protocol == "udp" && $ipv == "6" ]];then
-mtr_test "${rdomain[$(((i+1)/2))]}" "$protocol" "$i" "$ipv"&
+mtr_test "${rdomain[$(((i + 1)/2))]}" "$protocol" "$i" "$ipv"&
 else
-nexttrace_test "${rdomain[$(((i+1)/2))]}" "$protocol" "$i" "$ipv"&
+nexttrace_test "${rdomain[$(((i + 1)/2))]}" "$protocol" "$i" "$ipv"&
 fi
 ((current_threads++))
 if ((current_threads>=max_threads));then
@@ -2259,7 +2258,7 @@ tmpfont="$Font_Purple"
 tmpback="$Back_Purple"
 esac
 echo -ne "\r$tmpback$Font_White$Font_B  ${pname[${rmcode[$i]}]} $tmppv  $Font_Suffix$Back_White$tmpfont$Font_B  ${rmww[$ii]} -> ${rmcn[$ii]}  $Font_Suffix\n"
-echo -ne "\r$Back_Blue$Font_White地理路径：${rmallgeo[$ii]}    自治系统路径：${rmallasn[$ii]} $Font_Suffix\n"
+echo -ne "\r$Back_Blue${Font_White}地理路径：${rmallgeo[$ii]}    自治系统路径：${rmallasn[$ii]} $Font_Suffix\n"
 local varb="${rmmaxhop[$ii]:-0}"
 varb=${varb#0}
 local mergejump="   "
@@ -2894,7 +2893,7 @@ show_progress_bar "$temp_info" $((50-${sinfo[liperf]}-infolen))&
 bar_pid="$!"&&disown "$bar_pid"
 trap "kill_progress_bar" RETURN
 for ((i=1; i<=maxtry; i++));do
-port=$((RANDOM%(portu-portl+1)+portl))
+port=$((RANDOM%(portu - portl + 1)+portl))
 local response=$(timeout 20 iperf3 $ipv$sendrecv -J -t 6 -c "$server" -p "$port" 2>&1)
 if [[ -n $response && $response != *"iperf3: error"* && $response != *"\"error\":"* ]];then
 local bits_per_second=$(echo "$response"|jq -r '.end.sum_received.bits_per_second')
@@ -3251,8 +3250,7 @@ while :;do
 snap=$(sample_cn_tcp_retrans "$dst_ip")
 [[ -n $snap ]]&&printf '%s\n' "$snap" >"$ss_tmp.cur"&&mv -f "$ss_tmp.cur" "$ss_tmp"
 sleep 0.08 2>/dev/null||sleep 1
-done) > \
-/dev/null 2>&1&
+done) >/dev/null 2>&1&
 ss_pid=$!
 fi
 meta=$(dd if=/dev/zero bs=1048576 count=500 2>/dev/null|curl $CurlARG "${common_opts[@]}" \
@@ -4029,7 +4027,7 @@ local adCount=${#ads[@]}
 local -a indices=()
 for ((i=1; i<=adCount; i++));do indices+=("$i");done
 for ((i=adCount-1; i>0; i--));do
-local j=$((RANDOM%(i+1)))
+local j=$((RANDOM%(i + 1)))
 local tmp=${indices[i]}
 indices[i]=${indices[j]}
 indices[j]=$tmp
@@ -4077,7 +4075,7 @@ echo "${aad[0]}" 1>&2
 for ((i=1; i<=adCount; i++));do
 echo "${aad[$i]}" 1>&2
 done
-ADLines=$(((adCount+1)*12))
+ADLines=$(((adCount + 1)*12))
 fi
 }
 read_ref(){
