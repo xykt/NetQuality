@@ -97,6 +97,7 @@ declare -A routcn
 declare rgia=0
 declare -A AS_MAPPING
 declare -A rmcode
+declare -A rmpv
 declare -A rmresu
 declare rmtestnum
 declare -A rmallasn
@@ -604,11 +605,11 @@ local random_browser_index=$((RANDOM%${#browsers_keys[@]}))
 local browser=${browsers_keys[random_browser_index]}
 case $browser in
 Chrome)local versions=(${browsers[Chrome]})
-local version=${versions[$RANDOM%${#versions[@]}]}
+local version=${versions[RANDOM%${#versions[@]}]}
 UA_Browser="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$version Safari/537.36"
 ;;
 Firefox)local versions=(${browsers[Firefox]})
-local version=${versions[$RANDOM%${#versions[@]}]}
+local version=${versions[RANDOM%${#versions[@]}]}
 UA_Browser="Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:$version) Gecko/20100101 Firefox/$version"
 esac
 CurlHeaders=(
@@ -803,7 +804,7 @@ calc_padding(){
 local input_text="$1"
 local total_width=$2
 local title_length=$(calculate_display_width "$input_text")
-local left_padding=$(((total_width - title_length)/2))
+local left_padding=$(((total_width-title_length)/2))
 if [[ $left_padding -gt 0 ]];then
 PADDING=$(printf '%*s' $left_padding)
 else
@@ -911,7 +912,7 @@ local o3=$((10#${BASH_REMATCH[3]}))
 local c_masked
 for ((plen=24; plen>=16; plen--));do
 keep=$((plen-16))
-mask=$(((255 << (8 - keep))&255))
+mask=$(((255<<(8-keep))&255))
 c_masked=$((o3&mask))
 cand="$o1.$o2.$c_masked.0/$plen"
 if [[ -z ${seen_fp[$cand]} ]];then
@@ -942,7 +943,7 @@ local h2=$((16#${full_arr[2]}))
 local h2_masked
 for ((plen=48; plen>=32; plen--));do
 keep=$((plen-32))
-mask=$(((65535 << (16 - keep))&65535))
+mask=$(((65535<<(16-keep))&65535))
 h2_masked=$((h2&mask))
 if ((h2_masked!=0));then
 cand=$(printf '%x:%x:%x::/%d' "$h0" "$h1" "$h2_masked" "$plen")
@@ -1471,7 +1472,7 @@ bgp[neighbortotal]="256"
 convert_output=$(curl $CurlARG -s -m 10 "${CurlHeaders[@]}" -L --url "https://bgp.tools/pfximg/$cidr"|convert png:- txt:- 2>/dev/null)
 [[ -n $convert_output ]]&&bgp[neighboractive]=$(grep -E -c "#0003FF|#4041BE" <<<"$convert_output")
 fi
-bgp[iptotal]="$((2**(32 - ${bgp[prefixnum]})))"
+bgp[iptotal]="$((2**(32-${bgp[prefixnum]})))"
 convert_output=$(curl $CurlARG -s -m 10 "${CurlHeaders[@]}" -L --url "https://bgp.tools/pfximg/${bgp[prefix]}"|convert png:- txt:- 2>/dev/null)
 [[ -n $convert_output ]]&&bgp[ipactive]=$(grep -E -c "#0003FF|#4041BE" <<<"$convert_output")
 }
@@ -1510,9 +1511,9 @@ getnat[nat]=$(echo "$result"|grep -oE "0x[0-9A-Fa-f]+")
 [[ -z ${getnat[nat]} ]]&&return 1
 local val=$((${getnat[nat]}))
 local portpres=$((val&0x01))
-local filtering=$(((val & 0x06)>>1))
-local mapping=$(((val & 0x08)>>3))
-local hairpin=$(((val & 0x10)>>4))
+local filtering=$(((val&0x06)>>1))
+local mapping=$(((val&0x08)>>3))
+local hairpin=$(((val&0x10)>>4))
 getnat[m]=$mapping
 getnat[f]=$filtering
 getnat[p]=$portpres
@@ -1779,7 +1780,8 @@ do
 (for ((ei=1; ei<=edu_ping_count; ei++))
 do
 ping_test "${pdm[${edu_p}4$1]}" "TCP" 1400 "$ei" "$edu_p" 4 "$1"
-done)&
+done) \
+&
 done
 for i in $(seq 1 $ping_test_count);do
 for province in $(echo "${!pcode[@]}"|sort -n);do
@@ -1798,7 +1800,7 @@ process_pingtestresult "$tmpresult" "$1"
 }
 show_delay(){
 local count=0
-local resu_per_line=$(((display_max_len + 1)/(ping_test_count * 3 / 2 + 12)))
+local resu_per_line=$(((display_max_len+1)/(ping_test_count*3/2+12)))
 if [[ $mode_ping -eq 1 ]];then
 resu_per_line=1
 echo -ne "\r${sdelay[pingmode]}\n"
@@ -2153,9 +2155,9 @@ do
 local protocol="tcp"
 ((i%2==0))&&protocol="udp"
 if [[ $protocol == "udp" && $ipv == "6" ]];then
-mtr_test "${rdomain[$(((i + 1)/2))]}" "$protocol" "$i" "$ipv"&
+mtr_test "${rdomain[$(((i+1)/2))]}" "$protocol" "$i" "$ipv"&
 else
-nexttrace_test "${rdomain[$(((i + 1)/2))]}" "$protocol" "$i" "$ipv"&
+nexttrace_test "${rdomain[$(((i+1)/2))]}" "$protocol" "$i" "$ipv"&
 fi
 ((current_threads++))
 if ((current_threads>=max_threads));then
@@ -2242,9 +2244,10 @@ local tmppv=""
 local tmpfont=""
 local tmpback=""
 local tmpdelay=""
+local tmpcity=""
 for ((i=1; i<=rmtestnum; i++));do
 ii=$(printf "%02d" "$i")
-case $((i%3)) in
+case "${rmpv[$i]}" in
 1)tmppv="电信"
 tmpfont="$Font_Cyan"
 tmpback="$Back_Cyan"
@@ -2253,11 +2256,17 @@ tmpback="$Back_Cyan"
 tmpfont="$Font_Green"
 tmpback="$Back_Green"
 ;;
-0)tmppv="移动"
+3)tmppv="移动"
 tmpfont="$Font_Purple"
 tmpback="$Back_Purple"
+;;
+4)tmppv="教育"
+tmpfont="$Font_Yellow"
+tmpback="$Back_Yellow"
 esac
-echo -ne "\r$tmpback$Font_White$Font_B  ${pname[${rmcode[$i]}]} $tmppv  $Font_Suffix$Back_White$tmpfont$Font_B  ${rmww[$ii]} -> ${rmcn[$ii]}  $Font_Suffix\n"
+tmpcity="${pname[${rmcode[$i]}]}"
+[[ -z $mode_route_pv && ${rmcode[$i]} == "44" ]]&&tmpcity="广州"
+echo -ne "\r$tmpback$Font_White$Font_B  $tmpcity $tmppv  $Font_Suffix$Back_White$tmpfont$Font_B  ${rmww[$ii]} -> ${rmcn[$ii]}  $Font_Suffix\n"
 echo -ne "\r$Back_Blue${Font_White}地理路径：${rmallgeo[$ii]}    自治系统路径：${rmallasn[$ii]} $Font_Suffix\n"
 local varb="${rmmaxhop[$ii]:-0}"
 varb=${varb#0}
@@ -2427,37 +2436,67 @@ trap "kill_progress_bar" RETURN
 local ipv=$1
 local rdomain
 rmresu=()
+rmcode=()
+rmpv=()
 rmcode[0]=31
+rmpv[0]=1
 if [[ -z $mode_route_pv ]];then
-rmtestnum=9
+rmtestnum=12
 rmcode[1]=11
 rmcode[2]=11
 rmcode[3]=11
-rmcode[4]=31
+rmcode[4]=11
 rmcode[5]=31
 rmcode[6]=31
-rmcode[7]=44
-rmcode[8]=44
+rmcode[7]=31
+rmcode[8]=31
 rmcode[9]=44
+rmcode[10]=44
+rmcode[11]=44
+rmcode[12]=44
+rmpv[1]=1
+rmpv[2]=2
+rmpv[3]=3
+rmpv[4]=4
+rmpv[5]=1
+rmpv[6]=2
+rmpv[7]=3
+rmpv[8]=4
+rmpv[9]=1
+rmpv[10]=2
+rmpv[11]=3
+rmpv[12]=4
 rdomain[0]="sh-ct-v$ipv.ip.zstaticcdn.com"
 rdomain[1]="bj-ct-v$ipv.ip.zstaticcdn.com"
 rdomain[2]="bj-cu-v$ipv.ip.zstaticcdn.com"
 rdomain[3]="bj-cm-v$ipv.ip.zstaticcdn.com"
-rdomain[4]="sh-ct-v$ipv.ip.zstaticcdn.com"
-rdomain[5]="sh-cu-v$ipv.ip.zstaticcdn.com"
-rdomain[6]="sh-cm-v$ipv.ip.zstaticcdn.com"
-rdomain[7]="gd-ct-v$ipv.ip.zstaticcdn.com"
-rdomain[8]="gd-cu-v$ipv.ip.zstaticcdn.com"
-rdomain[9]="gd-cm-v$ipv.ip.zstaticcdn.com"
+rdomain[4]="${pdm[114$ipv]}"
+rdomain[5]="sh-ct-v$ipv.ip.zstaticcdn.com"
+rdomain[6]="sh-cu-v$ipv.ip.zstaticcdn.com"
+rdomain[7]="sh-cm-v$ipv.ip.zstaticcdn.com"
+rdomain[8]="${pdm[314$ipv]}"
+rdomain[9]="gd-ct-v$ipv.ip.zstaticcdn.com"
+rdomain[10]="gd-cu-v$ipv.ip.zstaticcdn.com"
+rdomain[11]="gd-cm-v$ipv.ip.zstaticcdn.com"
+rdomain[12]="${pdm[444$ipv]}"
 else
 rmtestnum=3
 rmcode[1]="$mode_route_pv"
 rmcode[2]="$mode_route_pv"
 rmcode[3]="$mode_route_pv"
+rmpv[1]=1
+rmpv[2]=2
+rmpv[3]=3
 rdomain[0]="sh-ct-v$ipv.ip.zstaticcdn.com"
 rdomain[1]="${pcode[$mode_route_pv]}-ct-v$ipv.ip.zstaticcdn.com"
 rdomain[2]="${pcode[$mode_route_pv]}-cu-v$ipv.ip.zstaticcdn.com"
 rdomain[3]="${pcode[$mode_route_pv]}-cm-v$ipv.ip.zstaticcdn.com"
+if [[ -n ${pdm[${mode_route_pv}4$ipv]} ]];then
+rmtestnum=4
+rmcode[4]="$mode_route_pv"
+rmpv[4]=4
+rdomain[4]="${pdm[${mode_route_pv}4$ipv]}"
+fi
 fi
 local max_threads=18
 local available_memory=1024
@@ -2495,6 +2534,7 @@ rmresu["$i1${i2}5"]="${fields[7]}"
 rmresu["$i1${i2}6"]=$(extract_region "${rmresu[$i1${i2}5]}")
 [[ ${rmresu["$i1${i2}2"]} == 59.43.* ]]&&rmresu["$i1${i2}3"]="AS4809"
 [[ ${rmresu["$i1${i2}5"]} == *CTGNet* ]]&&rmresu["$i1${i2}3"]="AS23764"
+[[ (${rmresu["$i1${i2}2"]} == 2001:da8:* || ${rmresu["$i1${i2}2"]} == 2001:250:*) && -z ${rmresu["$i1${i2}3"]} ]]&&rmresu["$i1${i2}3"]="AS23910"
 if [[ -z ${rmcnhop["$i1"]} ]]&&[[ ${rmresu["$i1${i2}5"]} == *中国* ]]&&[[ ${rmresu["$i1${i2}5"]} != *香港* ]]&&[[ ${rmresu["$i1${i2}5"]} != *澳门* ]]&&[[ ${rmresu["$i1${i2}5"]} != *台湾* ]];then
 rmcnhop["$i1"]="$i2"
 fi
@@ -2893,7 +2933,7 @@ show_progress_bar "$temp_info" $((50-${sinfo[liperf]}-infolen))&
 bar_pid="$!"&&disown "$bar_pid"
 trap "kill_progress_bar" RETURN
 for ((i=1; i<=maxtry; i++));do
-port=$((RANDOM%(portu - portl + 1)+portl))
+port=$((RANDOM%(portu-portl+1)+portl))
 local response=$(timeout 20 iperf3 $ipv$sendrecv -J -t 6 -c "$server" -p "$port" 2>&1)
 if [[ -n $response && $response != *"iperf3: error"* && $response != *"\"error\":"* ]];then
 local bits_per_second=$(echo "$response"|jq -r '.end.sum_received.bits_per_second')
@@ -3250,7 +3290,8 @@ while :;do
 snap=$(sample_cn_tcp_retrans "$dst_ip")
 [[ -n $snap ]]&&printf '%s\n' "$snap" >"$ss_tmp.cur"&&mv -f "$ss_tmp.cur" "$ss_tmp"
 sleep 0.08 2>/dev/null||sleep 1
-done) >/dev/null 2>&1&
+done) > \
+/dev/null 2>&1&
 ss_pid=$!
 fi
 meta=$(dd if=/dev/zero bs=1048576 count=500 2>/dev/null|curl $CurlARG "${common_opts[@]}" \
@@ -4027,7 +4068,7 @@ local adCount=${#ads[@]}
 local -a indices=()
 for ((i=1; i<=adCount; i++));do indices+=("$i");done
 for ((i=adCount-1; i>0; i--));do
-local j=$((RANDOM%(i + 1)))
+local j=$((RANDOM%(i+1)))
 local tmp=${indices[i]}
 indices[i]=${indices[j]}
 indices[j]=$tmp
@@ -4075,7 +4116,7 @@ echo "${aad[0]}" 1>&2
 for ((i=1; i<=adCount; i++));do
 echo "${aad[$i]}" 1>&2
 done
-ADLines=$(((adCount + 1)*12))
+ADLines=$(((adCount+1)*12))
 fi
 }
 read_ref(){
